@@ -10,10 +10,6 @@ def find_user(identifier):
     ident = (identifier or "").strip().lower()
     if not ident:
         return None
-    dialect = db.session.bind.dialect.name if db.session.bind else ""
-    if dialect == "mysql":
-        # MySQL utf8mb4 collations are case-insensitive, so direct comparison hits the B-tree indexes.
-        return User.query.filter(or_(User.username == ident, User.email == ident)).first()
     return User.query.filter(
         or_(func.lower(User.username) == ident, func.lower(User.email) == ident)
     ).first()

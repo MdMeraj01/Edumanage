@@ -5,14 +5,12 @@ Flask-Login
 Flask-WTF
 Flask-Mail
 Flask-Limiter
-PyMySQL
+psycopg2-binary
 cryptography
 python-dotenv
 email-validator
 Pillow
-WeasyPrint
 openpyxl
-pandas
 qrcode
 reportlab
 gunicorn

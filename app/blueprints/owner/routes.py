@@ -3,6 +3,8 @@ from sqlalchemy import func
 from extensions import db
 from app.models import (Branch, User, Role, AcademicSession, AuditLog, BRANCH_ADMIN,
                         Student, Teacher, Staff, Parent, Batch)
+from app.services import dashboard_service
+from app.utils.date_utils import local_now
 from app.utils.decorators import role_required
 
 bp = Blueprint("owner", __name__, url_prefix="/owner")
@@ -33,8 +35,16 @@ def dashboard():
         "parents": Parent.query.filter_by(status="active").count(),
         "batches": Batch.query.filter_by(status="active").count(),
     }
+    analytics = dashboard_service.owner_analytics(branches, local_now().date())
+    chart_payload = {
+        "finance": {k: analytics["finance"][k] for k in ("labels", "income", "expense")},
+        "branches": analytics["branch_compare"],
+        "attendance": {"labels": analytics["attendance"]["labels"], "pct": analytics["attendance"]["pct"]},
+        "funnel": analytics["funnel"]["values"],
+    }
     return render_template(
         "owner/dashboard.html", stats=stats, branches=branches, admins=admins, users=users,
+        analytics=analytics, chart_payload=chart_payload,
         session=AcademicSession.query.filter_by(is_current=True).first(),
         activity=AuditLog.query.order_by(AuditLog.created_at.desc()).limit(8).all(),
     )

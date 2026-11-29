@@ -1,10 +1,10 @@
 # EduManage
 
 Complete tuition management system — single institute, multiple branches, six roles.
-Stack: Flask · MySQL · SQLAlchemy · Bootstrap 5 · vanilla JS.
+Stack: Flask · PostgreSQL · SQLAlchemy · Bootstrap 5 · vanilla JS.
 
 ## Phase 1 status (foundation)
-Done: project setup, MySQL config, app factory, 11 core tables, authentication
+Done: project setup, PostgreSQL config, app factory, 11 core tables, authentication
 (login, logout, lockout, forced password change, audit + login logs), 6 roles,
 permission system (`module.action`), branch isolation helpers, role dashboards, tests.
 
@@ -115,7 +115,7 @@ Done:
 - Students and parents get a **Documents** page: ID card, issued certificates and the library files meant for them.
 Notes: names are printed with the standard PDF fonts, so use English (Latin) letters for names on cards and certificates.
 Set `PUBLIC_BASE_URL` in `.env` when the app runs behind a proxy so QR codes open the real website address.
-JSON column: certificates need MySQL 5.7 or newer.
+JSON column: certificates use PostgreSQL JSON support.
 **Permissions changed:** teachers can now see the document library (documents.view).
 **New tables** (id_cards, certificates, institute_documents): run `python -m flask --app app init-db`,
 then `python -m flask --app app sync-permissions`.
@@ -214,19 +214,15 @@ the student's or parent's permission.
 python -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env              # then edit DB_* values and SECRET_KEY
+cp .env.example .env              # then set DATABASE_URL and SECRET_KEY
 ```
 WeasyPrint needs system libraries on Linux/macOS (Pango). It is only used from Phase 7+,
 so if install fails now, remove it from requirements.txt temporarily.
 
-## Database
-```sql
-CREATE DATABASE edumanage CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
+## Database (PostgreSQL — Aiven / Render / Local)
+Set `DATABASE_URL` in `.env` (or Render environment variables), then create tables and seed initial data:
 ```bash
-flask --app app db init           # first time only
-flask --app app db migrate -m "phase 1 foundation"
-flask --app app db upgrade
+flask --app app init-db
 flask --app app seed              # roles, permissions, institute, main branch, owner
 flask --app app run
 ```
@@ -237,7 +233,7 @@ You will be asked to change the password on first login.
 ```bash
 pytest
 ```
-(Tests use in-memory SQLite, no MySQL needed. If an old `conftest.py` exists in the project root, delete it - tests/conftest.py replaces it.)
+(Tests use in-memory SQLite, no PostgreSQL needed. If an old `conftest.py` exists in the project root, delete it - tests/conftest.py replaces it.)
 
 ## Rules to follow in every later phase
 1. Every branch-specific table gets `branch_id`; query through `scope_to_branch()`.

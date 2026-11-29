@@ -7,24 +7,79 @@
     <div class="small text-muted">{{ leads.open }} open enquiries</div></div>
     <div class="d-flex gap-2"><span class="badge text-bg-{{ 'warning' if leads.due_today else 'light border' }}">{{ leads.due_today }} due today</span>
       <span class="badge text-bg-{{ 'danger' if leads.overdue else 'light border' }}">{{ leads.overdue }} overdue</span></div></div></a>{% endif %}
-<div class="row g-3 mb-4">
+
+<div class="row g-3 mb-3">
   <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value">{{ stats.students }}</div><div class="stat-label">Active students</div></div></div>
-  <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value">{{ stats.teachers }}</div><div class="stat-label">Teachers</div></div></div>
-  <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value">{{ stats.staff }}</div><div class="stat-label">Staff</div></div></div>
-  <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value">{{ stats.pending }}</div><div class="stat-label">Pending admissions</div></div></div>
+  <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value">{{ stats.teachers }}</div><div class="stat-label">Teachers &amp; {{ stats.staff }} staff</div></div></div>
+  <div class="col-6 col-lg-3"><a class="panel-card branch-card" href="{{ url_for('admissions.list_admissions') }}"><div class="stat-value">{{ stats.pending }}</div><div class="stat-label">Pending admissions</div></a></div>
+  <div class="col-6 col-lg-3"><a class="panel-card branch-card" href="{{ url_for('leave.index') }}"><div class="stat-value">{{ analytics.pending_leaves }}</div><div class="stat-label">Leave requests waiting</div></a></div>
   <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value">{{ stats.batches }}</div><div class="stat-label">Active batches</div></div></div>
-  <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value">{{ stats.today }}</div><div class="stat-label">Lectures today ({{ stats.running }} running{% if stats.problems %}, <span class="text-danger">{{ stats.problems }} late/missed</span>{% endif %})</div></div></div>
+  <div class="col-6 col-lg-3"><a class="panel-card branch-card" href="{{ url_for('attendance.live') }}"><div class="stat-value">{{ stats.today }}</div><div class="stat-label">Lectures today ({{ stats.running }} running{% if stats.problems %}, <span class="text-danger">{{ stats.problems }} late/missed</span>{% endif %})</div></a></div>
+  <div class="col-6 col-lg-3"><a class="panel-card branch-card" href="{{ url_for('fees.index') }}"><div class="stat-value fs-3 text-success money">{{ analytics.finance.month_income|inr }}</div><div class="stat-label">This month fees collected</div></a></div>
+  <div class="col-6 col-lg-3"><a class="panel-card branch-card" href="{{ url_for('fees.pending') }}"><div class="stat-value fs-3 {{ 'text-danger' if analytics.fees.overdue > 0 else '' }} money">{{ analytics.fees.overdue|inr }}</div><div class="stat-label">Overdue fees (total pending: {{ analytics.fees.pending_total|inr }})</div></a></div>
 </div>
-<div class="panel-card">
-  <h2>Quick actions</h2>
-  <div class="d-flex flex-wrap gap-2 stack-sm">
-    <a class="btn btn-em" href="{{ url_for('admissions.new_admission') }}"><i class="bi bi-person-plus"></i> New admission</a>
-    <a class="btn btn-outline-secondary" href="{{ url_for('admissions.list_admissions') }}">Review pending ({{ stats.pending }})</a>
-    <a class="btn btn-outline-secondary" href="{{ url_for('batches.new') }}">New batch</a>
-    <a class="btn btn-outline-secondary" href="{{ url_for('attendance.live') }}">Live board</a>
-    <a class="btn btn-outline-secondary" href="{{ url_for('timetable.index') }}">Timetable</a>
-    <a class="btn btn-outline-secondary" href="{{ url_for('teachers.new') }}">Add teacher</a>
-    <a class="btn btn-outline-secondary" href="{{ url_for('staff.new') }}">Add staff</a>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-7">
+    <div class="panel-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="m-0">Last 7 days attendance (%)</h2>
+        <span class="small text-muted">{% if analytics.attendance.today_pct is not none %}Today: <strong>{{ analytics.attendance.today_pct }}%</strong>{% elif analytics.attendance.week_pct is not none %}7-day avg: <strong>{{ analytics.attendance.week_pct }}%</strong>{% else %}No attendance marked yet{% endif %}</span>
+      </div>
+      <div class="chart-box"><canvas id="chart-attendance" aria-label="Branch 7-day attendance chart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-5">
+    <div class="panel-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="m-0">Branch fee status</h2>
+        <a class="small text-decoration-none" href="{{ url_for('fees.pending') }}">Pending fees &rarr;</a>
+      </div>
+      {% if analytics.fees.collected > 0 or analytics.fees.pending_total > 0 %}
+        <div class="chart-box"><canvas id="chart-fees" aria-label="Branch fee status chart"></canvas></div>
+      {% else %}
+        <p class="text-muted small mb-0 mt-3">Fee dues and collections for this branch will appear here.</p>
+      {% endif %}
+    </div>
   </div>
 </div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-7">
+    <div class="panel-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="m-0">Today's lectures</h2>
+        <a class="small text-decoration-none" href="{{ url_for('attendance.live') }}">Open live board &rarr;</a>
+      </div>
+      {% for l in analytics.schedule %}
+        <div class="doc-row">
+          <div class="name"><strong>{{ l.subject }}</strong> · {{ l.batch }}
+            <div class="small text-muted">{{ l.start }} – {{ l.end }}{% if l.teacher %} · {{ l.teacher }}{% endif %}</div></div>
+          <span class="badge text-bg-{{ l.css }}">{{ l.label }}</span>
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">No lectures scheduled for today.</p>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-12 col-lg-5">
+    <div class="panel-card h-100">
+      <h2>Quick actions</h2>
+      <div class="d-flex flex-wrap gap-2 stack-sm">
+        <a class="btn btn-em" href="{{ url_for('admissions.new_admission') }}"><i class="bi bi-person-plus"></i> New admission</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admissions.list_admissions') }}">Review pending ({{ stats.pending }})</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('batches.new') }}">New batch</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('attendance.live') }}">Live board</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('timetable.index') }}">Timetable</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('teachers.new') }}">Add teacher</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('staff.new') }}">Add staff</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script type="application/json" id="dash-charts">{{ chart_payload|tojson }}</script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script defer src="{{ url_for('static', filename='js/charts.js', v='1') }}"></script>
 {% endblock %}

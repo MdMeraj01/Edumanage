@@ -2,13 +2,83 @@
 {% import "components/macros.html" as m %}
 {% block page_title %}Owner dashboard{% endblock %}
 {% block content %}
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-3">
   <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value">{{ stats.branches }}</div><div class="stat-label">Active branches{% if stats.branches_total != stats.branches %} (of {{ stats.branches_total }}){% endif %}</div></div></div>
   <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value">{{ stats.students }}</div><div class="stat-label">Students</div></div></div>
   <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value">{{ stats.teachers }}</div><div class="stat-label">Teachers</div></div></div>
   <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value">{{ stats.staff }}</div><div class="stat-label">Staff</div></div></div>
   <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value">{{ stats.batches }}</div><div class="stat-label">Active batches</div></div></div>
   <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value fs-3">{{ session.name if session else '—' }}</div><div class="stat-label">Current session</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-4">
+    <a class="panel-card branch-card" href="{{ url_for('finance.reports') }}">
+      <div class="small text-muted">This month fee collection</div>
+      <div class="stat-value fs-3 mt-1 text-success money">{{ analytics.finance.month_income|inr }}</div>
+      <div class="small text-muted mt-1">Expenses: <strong class="money">{{ analytics.finance.month_expense|inr }}</strong></div>
+    </a>
+  </div>
+  <div class="col-12 col-md-4">
+    <a class="panel-card branch-card" href="{{ url_for('fees.pending') }}">
+      <div class="small text-muted">Pending &amp; overdue fees</div>
+      <div class="stat-value fs-3 mt-1 {{ 'text-danger' if analytics.fees.overdue > 0 else '' }} money">{{ analytics.fees.pending_total|inr }}</div>
+      <div class="small text-muted mt-1">Overdue now: <strong class="money text-danger">{{ analytics.fees.overdue|inr }}</strong></div>
+    </a>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="panel-card h-100">
+      <div class="small text-muted mb-2">Pending approvals &amp; queue</div>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="badge text-decoration-none text-bg-{{ 'warning' if analytics.queues.admissions else 'light border text-dark' }}" href="{{ url_for('admissions.list_admissions') }}">{{ analytics.queues.admissions }} admissions</a>
+        <a class="badge text-decoration-none text-bg-{{ 'warning' if analytics.queues.leaves else 'light border text-dark' }}" href="{{ url_for('leave.index') }}">{{ analytics.queues.leaves }} leaves</a>
+        <a class="badge text-decoration-none text-bg-{{ 'info' if analytics.queues.reviews else 'light border text-dark' }}" href="{{ url_for('cms.list_', key='testimonials', status='pending') }}">{{ analytics.queues.reviews }} reviews</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-8">
+    <div class="panel-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="m-0">Income vs expenses (last 6 months)</h2>
+        <a class="small text-decoration-none" href="{{ url_for('finance.reports') }}">Full report &rarr;</a>
+      </div>
+      <div class="chart-box"><canvas id="chart-finance" aria-label="Income vs expenses chart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="panel-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="m-0">Enquiry funnel</h2>
+        <span class="small text-muted">{{ analytics.funnel.total }} total</span>
+      </div>
+      {% if analytics.funnel.total %}
+        <div class="chart-box"><canvas id="chart-funnel" aria-label="Enquiry funnel chart"></canvas></div>
+      {% else %}
+        <p class="text-muted small mb-0 mt-3">Enquiries from the office or public website will appear here.</p>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="panel-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="m-0">Branch comparison</h2>
+        <span class="small text-muted">Students vs month fees</span>
+      </div>
+      <div class="chart-box"><canvas id="chart-branches" aria-label="Branch comparison chart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="panel-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="m-0">7-day attendance trend</h2>
+        <span class="small text-muted">{% if analytics.attendance.week_pct is not none %}Avg: <strong>{{ analytics.attendance.week_pct }}%</strong>{% else %}No attendance marked yet{% endif %}</span>
+      </div>
+      <div class="chart-box"><canvas id="chart-attendance" aria-label="7-day attendance trend chart"></canvas></div>
+    </div>
+  </div>
 </div>
 
 <div class="page-head">
@@ -26,9 +96,10 @@
         </div>
         <div>{% if b.is_main %}<span class="badge text-bg-secondary me-1">Main</span>{% endif %}{{ m.status_badge(b.is_active) }}</div>
       </div>
-      <div class="d-flex gap-4 mt-3 small text-muted">
+      <div class="d-flex flex-wrap gap-3 mt-3 small text-muted">
+        <span><strong class="text-body">{{ analytics.branch_students.get(b.id, 0) }}</strong> students</span>
         <span><strong class="text-body">{{ admins.get(b.id, 0) }}</strong> admin{{ '' if admins.get(b.id, 0) == 1 else 's' }}</span>
-        <span><strong class="text-body">{{ users.get(b.id, 0) }}</strong> active users</span>
+        <span><strong class="text-body money">{{ analytics.branch_month_income.get(b.id, 0)|inr }}</strong> this month</span>
       </div>
     </a>
   </div>
@@ -49,4 +120,9 @@
   </ul>
   {% else %}<p class="text-muted mb-0">Nothing yet. Actions like adding branches and users will show here.</p>{% endif %}
 </div>
+{% endblock %}
+{% block page_scripts %}
+<script type="application/json" id="dash-charts">{{ chart_payload|tojson }}</script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script defer src="{{ url_for('static', filename='js/charts.js', v='1') }}"></script>
 {% endblock %}

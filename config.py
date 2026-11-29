@@ -6,21 +6,26 @@ BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 
-def _mysql_uri():
-    user = os.getenv("DB_USER", "root")
+def _database_uri():
+    url = (os.getenv("DATABASE_URL") or "").strip()
+    if url:
+        # Normalize postgres:// or postgresql:// to postgresql+psycopg2:// for SQLAlchemy 2.x
+        if url.startswith("postgres://"):
+            return "postgresql+psycopg2://" + url[len("postgres://"):]
+        if url.startswith("postgresql://"):
+            return "postgresql+psycopg2://" + url[len("postgresql://"):]
+        return url
+    user = os.getenv("DB_USER", "postgres")
     pwd = quote_plus(os.getenv("DB_PASSWORD", ""))
     host = os.getenv("DB_HOST", "localhost")
-    port = os.getenv("DB_PORT", "3306")
+    port = os.getenv("DB_PORT", "5432")
     name = os.getenv("DB_NAME", "edumanage")
-    return f"mysql+pymysql://{user}:{pwd}@{host}:{port}/{name}?charset=utf8mb4"
-
-
-_IS_PA_MYSQL = "pythonanywhere-services.com" in os.getenv("DB_HOST", "").lower()
+    return f"postgresql+psycopg2://{user}:{pwd}@{host}:{port}/{name}"
 
 
 class BaseConfig:
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
-    SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL") or _mysql_uri()
+    SQLALCHEMY_DATABASE_URI = _database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = (
         {"pool_pre_ping": True, "pool_recycle": 240}
@@ -28,10 +33,10 @@ class BaseConfig:
         else {
             "pool_pre_ping": True,
             "pool_recycle": 240,
-            "pool_size": int(os.getenv("DB_POOL_SIZE", "3" if _IS_PA_MYSQL else "30")),
-            "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "5" if _IS_PA_MYSQL else "70")),
+            "pool_size": int(os.getenv("DB_POOL_SIZE", "5")),
+            "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "5")),
             "pool_timeout": 15,
-            "connect_args": {"connect_timeout": 10, "read_timeout": 30, "write_timeout": 30},
+            "connect_args": {"connect_timeout": 10},
         }
     )
 

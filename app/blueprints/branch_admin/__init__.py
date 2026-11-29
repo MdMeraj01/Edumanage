@@ -29,7 +29,14 @@ def dashboard():
         "running": tally.get("running", 0),
         "problems": tally.get("late", 0) + tally.get("missed", 0),
     }
-    from app.services import enquiry_service
+    from app.services import enquiry_service, dashboard_service
     leads = enquiry_service.due_counts_for_branch(bid) if current_user.has_permission("enquiries.view") else None
-    return render_template("branch_admin/dashboard.html", stats=stats, leads=leads,
+    analytics = dashboard_service.branch_analytics(bid, today, sessions, leave_map)
+    chart_payload = {
+        "attendance": {"labels": analytics["attendance"]["labels"], "pct": analytics["attendance"]["pct"]},
+        "fees": analytics["fees"]["values"],
+        "finance": {k: analytics["finance"][k] for k in ("labels", "income", "expense")},
+    }
+    return render_template("branch_admin/dashboard.html", stats=stats, leads=leads, analytics=analytics,
+                           chart_payload=chart_payload,
                            geo_missing=BranchGeo.query.filter_by(branch_id=bid).first() is None)
