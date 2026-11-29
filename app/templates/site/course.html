@@ -1,0 +1,27 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = c.title %}
+{% set meta_description = c.tagline or (c.description|striptags|truncate(160, True, '…')) or c.title %}
+{% set meta_image = img(c.image) if c.image else none %}
+{% block content %}
+{{ m.page_head(c.title, c.title, c.tagline or '', '/courses', 'Courses') }}
+<section class="section"><div class="container layout">
+  <div>
+    {% if c.image %}<img src="{{ img(c.image) }}" alt="{{ c.title }}" style="border-radius:16px;margin-bottom:1.5rem;width:100%" width="900" height="560">{% endif %}
+    {% if c.description %}<div class="prose">{{ c.description|richtext }}</div>{% endif %}
+    {% if c.highlight_list %}<h2 style="margin-top:1.6rem">What you get</h2><ul class="ticks">{% for h in c.highlight_list %}<li>{{ icon('check', 18) }}<span>{{ h }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if c.syllabus_list %}<h2 style="margin-top:1.6rem">Topics covered</h2><ul class="ticks">{% for h in c.syllabus_list %}<li>{{ icon('book', 18) }}<span>{{ h }}</span></li>{% endfor %}</ul>{% endif %}
+  </div>
+  <aside class="side"><div class="panel">
+    {% if c.badge %}<span class="chip">{{ c.badge }}</span>{% endif %}
+    <dl style="margin:.8rem 0 1.2rem">
+      {% if c.audience %}<dt class="meta">For</dt><dd style="margin:0 0 .6rem;font-weight:600">{{ c.audience }}</dd>{% endif %}
+      {% if c.duration %}<dt class="meta">Duration</dt><dd style="margin:0 0 .6rem;font-weight:600">{{ c.duration }}</dd>{% endif %}
+      {% if c.fee_text %}<dt class="meta">Fee</dt><dd style="margin:0 0 .6rem;font-weight:600">{{ c.fee_text }}</dd>{% endif %}
+    </dl>
+    <a class="btn btn-lg" style="width:100%" href="{{ url_for('enquire.public_form', course=c.title) }}">Enquire about this course</a>
+    {% if site.phone %}<p style="margin:1rem 0 0;text-align:center">or call <a href="{{ site.phone_href }}"><strong>{{ site.phone }}</strong></a></p>{% endif %}
+  </div></aside>
+</div></section>
+{% if others %}<section class="section soft"><div class="container">{{ m.section_head('More', 'Other courses') }}<div class="grid">{% for o in others %}{{ m.course_card(o) }}{% endfor %}</div></div></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = 'Frequently asked questions' %}
+{% set meta_description = 'Answers to questions parents often ask about ' ~ site.name ~ '.' %}
+{% block content %}
+{{ m.page_head('Frequently asked questions', 'FAQs') }}
+<section class="section"><div class="container">
+  {% if faqs %}<div class="faq" style="max-width:760px">{% for f in faqs %}<details><summary>{{ f.question }}</summary><div class="ans">{{ f.answer }}</div></details>{% endfor %}</div>
+  {% else %}{{ m.empty('Common questions will be answered here soon.') }}{% endif %}
+</div></section>
+{% endblock %}

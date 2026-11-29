@@ -1,0 +1,78 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      {% if site.s.badge_text %}<span class="pill">{{ site.s.badge_text }}</span>{% endif %}
+      <h1>{{ site.s.hero_title }}</h1>
+      <p class="lead">{{ site.s.hero_subtitle }}</p>
+      <div class="hero-cta">
+        <a class="btn btn-lg" href="{{ url_for('enquire.public_form') }}">{{ site.s.cta_text }} {{ icon('arrow', 18) }}</a>
+        {% if site.show.courses %}<a class="btn btn-lg btn-ghost" href="/courses">See courses</a>{% elif site.phone %}<a class="btn btn-lg btn-ghost" href="{{ site.phone_href }}">{{ icon('phone', 18) }} {{ site.phone }}</a>{% endif %}
+      </div>
+    </div>
+    <div class="hero-img">{% if site.hero_image %}<img src="{{ site.hero_image }}" alt="" width="800" height="600" fetchpriority="high">{% else %}<div class="hero-art"><span class="hero-art-badge">{{ site.name[:1]|upper }}</span></div>{% endif %}</div>
+  </div>
+</section>
+
+{% if site.stats %}<section class="stats"><div class="container stats-grid">{% for value, label in site.stats %}<div><b>{{ value }}</b><span>{{ label }}</span></div>{% endfor %}</div></section>{% endif %}
+
+{% if courses %}<section class="section"><div class="container">
+  {{ m.section_head('Courses', 'Find the right course', 'Classes designed around how students really learn.') }}
+  <div class="grid">{% for c in courses %}{{ m.course_card(c) }}{% endfor %}</div>
+  <div class="more"><a class="btn btn-ghost" href="/courses">All courses {{ icon('arrow', 16) }}</a></div>
+</div></section>{% endif %}
+
+{% if achievers %}<section class="section soft"><div class="container">
+  {{ m.section_head('Results', 'Our students make us proud') }}
+  <div class="grid">{% for a in achievers %}{{ m.achiever_card(a) }}{% endfor %}</div>
+  <div class="more"><a class="btn btn-ghost" href="/results">See all results {{ icon('arrow', 16) }}</a></div>
+</div></section>{% endif %}
+
+{% if faculty %}<section class="section"><div class="container">
+  {{ m.section_head('Faculty', 'Learn from experienced teachers') }}
+  <div class="grid">{% for f in faculty %}{{ m.person_card(f) }}{% endfor %}</div>
+  <div class="more"><a class="btn btn-ghost" href="/faculty">Meet all teachers {{ icon('arrow', 16) }}</a></div>
+</div></section>{% endif %}
+
+{% if testimonials %}<section class="section soft"><div class="container">
+  {{ m.section_head('Testimonials', 'What parents and students say') }}
+  <div class="rating-banner rv">
+    <div class="rating-banner-score">
+      <strong>{{ '%.1f'|format(site.reviews.avg) }}<span> / 5</span></strong>
+      <div>
+        <div class="avg-stars" aria-hidden="true">{% for i in range(5) %}<span class="{{ '' if i < site.reviews.avg|round|int else 'star-off' }}">{{ icon('star', 16) }}</span>{% endfor %}</div>
+        <div class="meta">Based on {{ site.reviews.count }} review{{ 's' if site.reviews.count != 1 else '' }}</div>
+      </div>
+    </div>
+    <a class="btn btn-sm btn-ghost" href="/reviews#write-review">Write a review</a>
+  </div>
+  <div class="grid">{% for t in testimonials %}{{ m.quote_card(t) }}{% endfor %}</div>
+  <div class="more"><a class="btn btn-ghost" href="/reviews">All reviews &amp; ratings {{ icon('arrow', 16) }}</a></div>
+</div></section>{% endif %}
+
+{% if gallery_photos %}<section class="section"><div class="container">
+  {{ m.section_head('Gallery', 'Life at ' ~ site.name) }}
+  <div class="photos">{% for p, album in gallery_photos %}<a href="{{ img(p.filename) }}" data-lightbox data-caption="{{ p.caption or album.title }}"><img src="{{ img(p.filename) }}" alt="{{ p.caption or album.title }}" loading="lazy" width="300" height="300"></a>{% endfor %}</div>
+  <div class="more"><a class="btn btn-ghost" href="/gallery">Open the gallery {{ icon('arrow', 16) }}</a></div>
+</div></section>{% endif %}
+
+{% if news %}<section class="section soft"><div class="container">
+  {{ m.section_head('News and events', 'What is happening') }}
+  <div class="grid">{% for p in news %}{{ m.post_card(p) }}{% endfor %}</div>
+  <div class="more"><a class="btn btn-ghost" href="/news">All news {{ icon('arrow', 16) }}</a></div>
+</div></section>{% endif %}
+
+{% if faqs %}<section class="section"><div class="container">
+  {{ m.section_head('FAQs', 'Questions parents ask') }}
+  <div class="faq" style="max-width:760px;margin:auto">{% for f in faqs %}<details><summary>{{ f.question }}</summary><div class="ans">{{ f.answer }}</div></details>{% endfor %}</div>
+  <div class="more"><a class="btn btn-ghost" href="/faq">More questions {{ icon('arrow', 16) }}</a></div>
+</div></section>{% endif %}
+
+<section class="cta"><div class="container rv">
+  <h2>Ready to start?</h2>
+  <p>Send an enquiry and we will call you back. Visit us, meet the teachers and attend a demo class.</p>
+  <p style="margin-top:1.2rem"><a class="btn btn-lg btn-light" href="{{ url_for('enquire.public_form') }}">{{ site.s.cta_text }}</a></p>
+</div></section>
+{% endblock %}

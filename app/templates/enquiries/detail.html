@@ -1,0 +1,123 @@
+{% extends "base/admin_base.html" %}
+{% import "components/ai.html" as aim %}
+{% block page_title %}{{ enq.reference }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ enq.student_name }}</h1>
+    <div class="text-muted small mt-1">{{ enq.reference }} · {{ enq.branch.name }} · {{ enq.source_label }} · received {{ enq.created_at|localtime('%d %b %Y') }} ·
+      <span class="badge text-bg-{{ {'new': 'primary', 'contacted': 'info', 'visit': 'warning', 'converted': 'success', 'lost': 'secondary'}[enq.status] }}">{{ enq.status_label }}</span></div></div>
+  <div class="d-flex flex-wrap gap-2 stack-sm">
+    <a class="btn btn-outline-secondary" href="{{ url_for('enquiries.index') }}">Back</a>
+    {% if enq.is_open and current_user.has_permission('admissions.create') %}<a class="btn btn-em" href="{{ url_for('admissions.new_admission', enquiry=enq.id) }}"><i class="bi bi-person-plus"></i> Create admission</a>{% endif %}
+    {% if enq.status != 'converted' and current_user.has_permission('enquiries.edit') %}<a class="btn btn-outline-secondary" href="{{ url_for('enquiries.edit', enquiry_id=enq.id) }}"><i class="bi bi-pencil"></i> Edit</a>{% endif %}
+  </div>
+</div>
+
+{% if enq.status == 'converted' and enq.admission %}<div class="alert alert-success">Admitted. Application <a class="alert-link" href="{{ url_for('admissions.detail', admission_id=enq.admission.id) }}">{{ enq.admission.reference }}</a>.</div>{% endif %}
+{% if enq.status == 'lost' %}<div class="alert alert-secondary">Lost: {{ enq.lost_reason }}
+  {% if current_user.has_permission('enquiries.edit') %}<form method="post" action="{{ url_for('enquiries.reopen', enquiry_id=enq.id) }}" class="d-inline ms-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Reopen</button></form>{% endif %}</div>{% endif %}
+
+<div class="row g-3">
+  <div class="col-12 col-lg-5">
+    <div class="panel-card mb-3">
+      <h2>Contact</h2>
+      <dl class="kv">
+        <dt>Phone</dt><dd><a href="tel:{{ enq.phone }}">{{ enq.phone }}</a></dd>
+        {% if enq.guardian_name %}<dt>Parent / guardian</dt><dd>{{ enq.guardian_name }}</dd>{% endif %}
+        {% if enq.email %}<dt>Email</dt><dd><a href="mailto:{{ enq.email }}">{{ enq.email }}</a></dd>{% endif %}
+        <dt>Interested in</dt><dd>{{ enq.class_interest or '—' }}</dd>
+        {% if enq.is_open %}<dt>Next follow-up</dt><dd>{% if enq.next_follow_up %}{{ enq.next_follow_up.strftime('%A, %d %b %Y') }}{% if enq.next_follow_up < today %} <span class="badge text-bg-danger">Overdue</span>{% elif enq.next_follow_up == today %} <span class="badge text-bg-warning">Today</span>{% endif %}{% else %}<span class="badge text-bg-light border">Not set</span>{% endif %}</dd>{% endif %}
+      </dl>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-secondary" href="tel:{{ enq.phone }}"><i class="bi bi-telephone"></i> Call</a>
+        {% if wa %}<a class="btn btn-sm btn-outline-success" href="{{ wa }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp"></i> WhatsApp</a>{% endif %}
+      </div>
+      {% if enq.notes %}<hr><div class="small text-muted">First notes</div><div style="white-space:pre-wrap">{{ enq.notes }}</div>{% endif %}
+    </div>
+
+    {% if enq.is_open and current_user.has_permission('enquiries.edit') %}
+    <form method="post" action="{{ url_for('enquiries.lost', enquiry_id=enq.id) }}" class="panel-card mb-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>Not joining?</h2>
+      <div class="d-flex gap-2 flex-wrap"><input class="form-control" style="max-width:20rem" name="reason" maxlength="200" placeholder="Reason (e.g. joined another institute)" aria-label="Reason" required>
+        <button class="btn btn-outline-danger" data-confirm="The enquiry is closed. You can reopen it later." data-title="Mark as lost?" data-ok-label="Mark lost">Mark lost</button></div>
+    </form>
+    {% endif %}
+    {% if enq.status != 'converted' and current_user.has_permission('enquiries.delete') %}
+    <form method="post" action="{{ url_for('enquiries.delete', enquiry_id=enq.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline-danger" data-confirm="This enquiry and its history will be deleted." data-title="Delete enquiry?" data-ok-label="Delete">Delete enquiry</button></form>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-lg-7">
+    {% if ai_enabled and enq.is_open %}
+    <div class="ai-box mb-3" id="ai-box" data-wa="{{ wa.split('?')[0] if wa else '' }}">
+      <h3><i class="bi bi-stars"></i> AI follow-up helper</h3>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <div style="min-width:10rem">{{ aim.language_select('ai-language') }}</div>
+        <button type="button" class="btn btn-outline-secondary" id="ai-go" data-ai-url="{{ url_for('ai.enquiry', enquiry_id=enq.id) }}"><i class="bi bi-magic"></i> Suggest next step and message</button>
+      </div>
+      <div id="ai-msg" class="mt-2"></div>
+      <div id="ai-result" hidden class="mt-2">
+        <div class="mb-2"><span class="badge text-bg-secondary" id="ai-interest"></span> <span id="ai-summary"></span></div>
+        <div class="small text-muted">Suggested next step</div><div class="mb-2 fw-semibold" id="ai-next"></div>
+        <div class="small text-muted">Message to the family (you can edit it)</div>
+        <textarea class="form-control mb-2" id="ai-message" rows="4" maxlength="700"></textarea>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-sm btn-outline-success" id="ai-wa" target="_blank" rel="noopener noreferrer" hidden><i class="bi bi-whatsapp"></i> Open in WhatsApp</a>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="ai-copy"><i class="bi bi-clipboard"></i> Copy</button>
+        </div>
+      </div>
+      <div class="form-text mt-2">Only the first names, class interest and your written notes go to the AI. The phone number never does. Nothing is sent until you press a button.</div>
+    </div>
+    {% endif %}
+    {% if enq.is_open and current_user.has_permission('enquiries.edit') %}
+    <form method="post" action="{{ url_for('enquiries.note', enquiry_id=enq.id) }}" class="panel-card mb-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>Add a follow-up note</h2>
+      <div class="row g-2">
+        <div class="col-6 col-md-3"><label class="form-label small" for="mode">Contacted by</label><select class="form-select" id="mode" name="mode">{% for k, label in modes %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-4"><label class="form-label small" for="status_after">Now</label><select class="form-select" id="status_after" name="status_after"><option value="">Contacted</option><option value="visit">Visit / demo planned</option></select></div>
+        <div class="col-12 col-md-5"><label class="form-label small" for="next_follow_up">Next follow-up</label><input class="form-control" type="date" id="next_follow_up" name="next_follow_up" min="{{ today.isoformat() }}" value="{{ follow_default.isoformat() }}"></div>
+        <div class="col-12"><label class="form-label small" for="note">What happened?</label><textarea class="form-control" id="note" name="note" rows="2" maxlength="1000" required></textarea></div>
+      </div>
+      <button class="btn btn-em mt-2">Save note</button>
+    </form>
+    {% endif %}
+    <div class="panel-card">
+      <h2>History</h2>
+      {% for f in enq.followups %}
+      <div class="doc-row"><div class="name"><div>{{ f.note }}</div><div class="small text-muted">{{ f.mode_label }} · {{ f.author.full_name if f.author else 'Website / system' }} · {{ f.created_at|localtime }}</div></div></div>
+      {% else %}<p class="text-muted mb-0">No contact yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}{% if ai_enabled and enq.is_open %}<script>
+  (function () {
+    var go = document.getElementById('ai-go');
+    if (!go || !window.EduAI) { return; }
+    var box = document.getElementById('ai-box');
+    var $ = function (id) { return document.getElementById(id); };
+    function refreshWa() {
+      var base = box.getAttribute('data-wa'), a = $('ai-wa');
+      if (!base) { return; }
+      a.href = base + '?text=' + encodeURIComponent($('ai-message').value); a.hidden = false;
+    }
+    go.addEventListener('click', function () {
+      EduAI.busy(go, true); EduAI.say($('ai-msg'), '');
+      EduAI.post(go.dataset.aiUrl, { language: $('ai-language').value }).then(function (r) {
+        $('ai-interest').textContent = r.interest.toUpperCase() + ' LEAD';
+        $('ai-interest').className = 'badge text-bg-' + ({hot: 'danger', warm: 'warning', cold: 'secondary'}[r.interest] || 'secondary');
+        $('ai-summary').textContent = r.summary; $('ai-next').textContent = r.next_step;
+        $('ai-message').value = r.message; $('ai-result').hidden = false; refreshWa();
+      }).catch(function (e) { EduAI.say($('ai-msg'), e.message); }).then(function () { EduAI.busy(go, false); });
+    });
+    $('ai-message').addEventListener('input', refreshWa);
+    $('ai-copy').addEventListener('click', function () {
+      var t = $('ai-message').value;
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { EduAI.say($('ai-msg'), 'Copied.', 'success'); },
+        function () { $('ai-message').select(); EduAI.say($('ai-msg'), 'Press Ctrl+C to copy.', 'info'); });
+    });
+  })();
+</script>{% endif %}{% endblock %}

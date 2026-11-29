@@ -1,0 +1,33 @@
+{% extends "base/admin_base.html" %}
+{% block page_title %}{{ 'Edit enquiry' if enq else 'New enquiry' }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ 'Edit ' ~ enq.reference if enq else 'New enquiry' }}</h1></div>
+<form method="post" class="panel-card" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-3">
+    {% if branches %}<div class="col-12 col-md-4"><label class="form-label" for="branch_id">Branch</label>
+      <select class="form-select" id="branch_id" name="branch_id" required><option value="">Choose a branch</option>{% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if form.get('branch_id', type=int) == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
+    <div class="col-12 col-md-4"><label class="form-label" for="student_name">Student name</label>
+      <input class="form-control" id="student_name" name="student_name" maxlength="120" required value="{{ form.get('student_name') or (enq.student_name if enq else '') }}"></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="guardian_name">Parent / guardian (optional)</label>
+      <input class="form-control" id="guardian_name" name="guardian_name" maxlength="120" value="{{ form.get('guardian_name') or (enq.guardian_name if enq and enq.guardian_name else '') }}"></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="phone">Phone</label>
+      <input class="form-control" id="phone" name="phone" inputmode="tel" maxlength="20" required value="{{ form.get('phone') or (enq.phone if enq else '') }}"></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="email">Email (optional)</label>
+      <input class="form-control" type="email" id="email" name="email" maxlength="120" value="{{ form.get('email') or (enq.email if enq and enq.email else '') }}"></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="class_interest">Class or course</label>
+      <input class="form-control" id="class_interest" name="class_interest" maxlength="80" placeholder="e.g. 10th, JEE, NEET" value="{{ form.get('class_interest') or (enq.class_interest if enq and enq.class_interest else '') }}"></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="source">How did they hear about us?</label>
+      <select class="form-select" id="source" name="source">{% for k, label in sources %}<option value="{{ k }}" {{ 'selected' if (form.get('source') or (enq.source if enq else 'walk_in')) == k }}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="next_follow_up">Next follow-up</label>
+      <input class="form-control" type="date" id="next_follow_up" name="next_follow_up" min="{{ today.isoformat() }}" value="{{ form.get('next_follow_up') or (enq.next_follow_up.isoformat() if enq and enq.next_follow_up else '') }}">
+      <div class="form-text">Leave empty to follow up tomorrow.</div></div>
+    <div class="col-12"><label class="form-label" for="notes">Notes (optional)</label>
+      <textarea class="form-control" id="notes" name="notes" rows="3" maxlength="2000">{{ form.get('notes') or (enq.notes if enq and enq.notes else '') }}</textarea></div>
+    <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="allow_duplicate" name="allow_duplicate" value="1" {{ 'checked' if form.get('allow_duplicate') }}>
+      <label class="form-check-label" for="allow_duplicate">Save even if this phone number already has an open enquiry</label></div></div>
+  </div>
+  <div class="d-flex gap-2 mt-4 stack-sm"><button class="btn btn-em">{{ 'Save changes' if enq else 'Save enquiry' }}</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('enquiries.detail', enquiry_id=enq.id) if enq else url_for('enquiries.index') }}">Cancel</a></div>
+</form>
+{% endblock %}

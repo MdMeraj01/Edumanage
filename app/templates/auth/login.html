@@ -1,0 +1,98 @@
+{% extends "base/base.html" %}
+{% block title %}Sign in · {{ institute_name }}{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  <section class="auth-brand">
+    <div class="auth-logo-row">
+      {% if institute_logo %}
+        <img class="auth-logo-img" src="{{ url_for('media', folder='institute', filename=institute_logo) }}" alt="" width="44" height="44">
+      {% else %}
+        <span class="auth-logo-mark">{{ institute_name[:1]|upper }}</span>
+      {% endif %}
+      <div>
+        <div class="mark">{{ institute_name }}</div>
+        <div class="auth-submark">Campus Management Portal</div>
+      </div>
+      <a class="auth-mobile-back" href="{{ url_for('home') }}"><i class="bi bi-arrow-left"></i> Website</a>
+    </div>
+
+    <div class="auth-hero">
+      <span class="auth-pill"><i class="bi bi-shield-check"></i> Unified Campus Portal</span>
+      <h1>Everything your institute runs on, in one place.</h1>
+      <p>Admissions, attendance, fees, homework and results for every branch.</p>
+      <div class="auth-highlights">
+        <span><i class="bi bi-qr-code-scan"></i> Live attendance &amp; QR</span>
+        <span><i class="bi bi-receipt"></i> Fees &amp; digital receipts</span>
+        <span><i class="bi bi-mortarboard"></i> Exams &amp; parent updates</span>
+      </div>
+    </div>
+
+    <div class="auth-brand-foot">
+      <a class="auth-back-link" href="{{ url_for('home') }}"><i class="bi bi-arrow-left"></i> Back to the website</a>
+    </div>
+  </section>
+
+  <section class="auth-form">
+    <div class="auth-card">
+      <div class="auth-card-head">
+        <h2>Welcome back</h2>
+        <p class="text-muted mb-0">Sign in with the username or email given to you.</p>
+      </div>
+      {% include "components/flash_messages.html" %}
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          {{ form.identifier.label(class="form-label") }}
+          <div class="auth-input-wrap">
+            <i class="bi bi-person auth-ic" aria-hidden="true"></i>
+            {{ form.identifier(class="form-control" ~ (" is-invalid" if form.identifier.errors else ""), autofocus=true, autocomplete="username", placeholder="Enter username or email") }}
+          </div>
+          {% for e in form.identifier.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="mb-3">
+          {{ form.password.label(class="form-label") }}
+          <div class="auth-input-wrap auth-input-pw">
+            <i class="bi bi-lock auth-ic" aria-hidden="true"></i>
+            {{ form.password(class="form-control" ~ (" is-invalid" if form.password.errors else ""), autocomplete="current-password", placeholder="Enter your password") }}
+            <button type="button" class="auth-eye" id="toggle-pw" aria-label="Show password">
+              <i class="bi bi-eye" aria-hidden="true"></i>
+            </button>
+          </div>
+          {% for e in form.password.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="form-check mb-4">
+          {{ form.remember(class="form-check-input") }}
+          {{ form.remember.label(class="form-check-label") }}
+        </div>
+
+        <button class="btn btn-em w-100 auth-submit" type="submit">
+          <span>Sign in</span> <i class="bi bi-arrow-right"></i>
+        </button>
+      </form>
+
+      <div class="auth-card-foot">
+        <div class="auth-roles">Student · Parent · Teacher · Office</div>
+        <a class="auth-foot-home" href="{{ url_for('home') }}">&larr; Back to public website</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    var btn = document.getElementById("toggle-pw");
+    var pw = document.getElementById("password");
+    if (!btn || !pw) { return; }
+    btn.addEventListener("click", function () {
+      var show = pw.type === "password";
+      pw.type = show ? "text" : "password";
+      btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      var ic = btn.querySelector("i");
+      if (ic) { ic.className = show ? "bi bi-eye-slash" : "bi bi-eye"; }
+    });
+  })();
+</script>
+{% endblock %}

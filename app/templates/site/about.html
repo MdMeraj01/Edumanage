@@ -1,0 +1,19 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = site.s.about_title %}
+{% set meta_description = (site.s.about_text|striptags|truncate(160, True, '…')) if site.s.about_text else 'About ' ~ site.name %}
+{% block content %}
+{{ m.page_head(site.s.about_title, 'About') }}
+<section class="section"><div class="container">
+  {% if site.s.about_text %}<div class="prose">{{ site.s.about_text|richtext }}</div>
+  {% else %}<div class="prose"><p>{{ site.tagline }}</p><p>Please contact us to know more about {{ site.name }}.</p></div>{% endif %}
+  {% if site.s.vision or site.s.mission %}
+  <div class="grid two" style="margin-top:2rem">
+    {% if site.s.vision %}<div class="panel"><span class="eyebrow">Our vision</span><p style="margin:0">{{ site.s.vision }}</p></div>{% endif %}
+    {% if site.s.mission %}<div class="panel"><span class="eyebrow">Our mission</span><p style="margin:0">{{ site.s.mission }}</p></div>{% endif %}
+  </div>{% endif %}
+</div></section>
+{% if site.stats %}<section class="stats"><div class="container stats-grid">{% for value, label in site.stats %}<div><b>{{ value }}</b><span>{{ label }}</span></div>{% endfor %}</div></section>{% endif %}
+{% if faculty %}<section class="section"><div class="container">{{ m.section_head('Faculty', 'Our teachers') }}<div class="grid">{% for f in faculty %}{{ m.person_card(f) }}{% endfor %}</div><div class="more"><a class="btn btn-ghost" href="/faculty">Meet everyone</a></div></div></section>{% endif %}
+<section class="cta"><div class="container"><h2>Come and see us</h2><p>We would love to meet you and your child.</p><p style="margin-top:1.2rem"><a class="btn btn-lg btn-light" href="{{ url_for('enquire.public_form') }}">{{ site.s.cta_text }}</a></p></div></section>
+{% endblock %}

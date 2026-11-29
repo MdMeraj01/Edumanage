@@ -1,0 +1,10 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = 'Courses' %}
+{% set meta_description = 'Courses at ' ~ site.name ~ ': ' ~ (courses|map(attribute='title')|list|join(', ')) %}
+{% block content %}
+{{ m.page_head('Our courses', 'Courses', 'Pick a course and send an enquiry. We will help you choose the right batch.') }}
+<section class="section"><div class="container">
+  {% if courses %}<div class="grid">{% for c in courses %}{{ m.course_card(c) }}{% endfor %}</div>{% else %}{{ m.empty('Our courses will be listed here soon.') }}{% endif %}
+</div></section>
+{% endblock %}

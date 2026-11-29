@@ -1,0 +1,14 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = 'News and events' %}
+{% set meta_description = 'Latest news, events and achievements from ' ~ site.name ~ '.' %}
+{% set canonical_path = '/news' %}
+{% block content %}
+{{ m.page_head('News and events', 'News') }}
+<section class="section"><div class="container">
+  <div class="filters"><a href="/news" class="{{ 'on' if not kind }}">All</a>{% for k, label in categories %}<a href="/news?type={{ k }}" class="{{ 'on' if kind == k }}">{{ label }}</a>{% endfor %}</div>
+  {% if items %}<div class="grid">{% for p in items %}{{ m.post_card(p) }}{% endfor %}</div>
+  {% if pages > 1 %}<div class="pager">{% for n in range(1, pages + 1) %}{% if n == page %}<span class="on">{{ n }}</span>{% else %}<a href="/news?page={{ n }}{{ '&type=' ~ kind if kind }}">{{ n }}</a>{% endif %}{% endfor %}</div>{% endif %}
+  {% else %}{{ m.empty('Nothing here yet.') }}{% endif %}
+</div></section>
+{% endblock %}

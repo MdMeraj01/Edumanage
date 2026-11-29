@@ -1,0 +1,81 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = 'Reviews & Ratings' %}
+{% set meta_description = 'Read parent and student reviews for ' ~ site.name ~ ' and share your own rating out of 5.' %}
+{% block content %}
+{{ m.page_head('Student & Parent Reviews', 'Reviews', 'Real feedback and ratings out of 5 from our students and parents.') }}
+
+<section class="section">
+  <div class="container">
+    <div class="reviews-overview rv">
+      <div class="panel rating-card">
+        <div class="eyebrow">Overall rating</div>
+        <div class="rating-big">
+          <strong>{{ '%.1f'|format(summary.avg) if summary.count else '0.0' }}</strong>
+          <span>/ 5</span>
+        </div>
+        {% set avg_stars = summary.avg|round|int if summary.count else 0 %}
+        <div class="avg-stars" aria-label="{{ summary.avg }} out of 5 stars">
+          {% for i in range(5) %}<span class="{{ '' if i < avg_stars else 'star-off' }}">{{ icon('star', 20) }}</span>{% endfor %}
+        </div>
+        <p class="meta" style="margin:.45rem 0 1.1rem">
+          {% if summary.count %}Based on {{ summary.count }} verified &amp; approved review{{ 's' if summary.count != 1 else '' }}
+          {% else %}No published reviews yet. Be the first to rate {{ site.name }}!{% endif %}
+        </p>
+        <div class="rating-bars">
+          {% for s, n, pct in summary.dist %}
+          <div class="bar-row">
+            <span>{{ s }} star{{ 's' if s != 1 else '' }}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:{{ pct }}%"></div></div>
+            <span class="bar-num">{{ n }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="panel" id="write-review">
+        <h2 style="font-size:1.35rem;margin-bottom:.35rem">{{ 'Update your review' if existing else 'Write a review' }}</h2>
+        <p class="meta" style="margin-bottom:1rem">
+          {% if is_portal_user %}Signed in as <strong>{{ current_user.full_name }}</strong> ({{ current_user.role.display_name }}). Your review gets a Verified badge.
+          {% else %}Share your experience with {{ site.name }}. Public reviews appear after admin approval, or <a href="{{ url_for('auth.login') }}">sign in as a student/parent</a>.{% endif %}
+        </p>
+        {% with messages = get_flashed_messages(with_categories=true) %}{% for cat, msg in messages %}<div class="alert {{ 'ok' if cat == 'success' }}" role="alert">{{ msg }}</div>{% endfor %}{% endwith %}
+        <form method="post" action="{{ url_for('site.reviews') }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div style="position:absolute;left:-9999px" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <div class="field">
+            <span class="field-lbl">Your rating (out of 5)</span>
+            {% set sel_rating = (form.get('rating', '5')|string) %}
+            <div class="star-picker" role="radiogroup" aria-label="Rating out of 5">
+              {% for v in [5, 4, 3, 2, 1] %}
+              <input type="radio" id="rev-star-{{ v }}" name="rating" value="{{ v }}" {{ 'checked' if sel_rating == v|string }}>
+              <label for="rev-star-{{ v }}" title="{{ v }} out of 5">{{ icon('star', 24) }}</label>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="rev-name">Your name</label>
+              <input id="rev-name" name="name" maxlength="100" required value="{{ form.get('name', '') }}" {{ 'readonly' if is_portal_user }}>
+            </div>
+            <div class="field">
+              <label for="rev-role">Who are you?</label>
+              <input id="rev-role" name="role_text" maxlength="100" placeholder="e.g. Parent of Class 10 student" value="{{ form.get('role_text', '') }}">
+            </div>
+          </div>
+          <div class="field">
+            <label for="rev-text">Your review</label>
+            <textarea id="rev-text" name="text" rows="3" maxlength="600" required placeholder="Tell other parents and students about teaching quality, batches, tests, or support...">{{ form.get('text', '') }}</textarea>
+          </div>
+          <button class="btn">{{ 'Save updated review' if existing else 'Submit review' }}</button>
+        </form>
+      </div>
+    </div>
+
+    {% if reviews %}
+    <h2 style="margin:2.4rem 0 1.2rem;font-size:1.5rem">All reviews ({{ reviews|length }})</h2>
+    <div class="grid">{% for t in reviews %}{{ m.quote_card(t) }}{% endfor %}</div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

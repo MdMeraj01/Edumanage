@@ -1,0 +1,27 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = 'Contact us' %}
+{% set meta_description = 'Contact ' ~ site.name ~ ': address, phone, WhatsApp and an admission enquiry form.' %}
+{% block content %}
+{{ m.page_head('Contact us', 'Contact', 'Call, message or visit us. Or send an enquiry and we will call you back.') }}
+<section class="section"><div class="container layout">
+  <div>
+    {% if site.address or site.phone or site.email or site.hours %}
+    <div class="panel" style="margin-bottom:1.25rem">
+      {% if site.address %}<div class="line">{{ icon('pin', 20) }}<span>{{ site.address }}</span></div>{% endif %}
+      {% if site.phone %}<div class="line">{{ icon('phone', 20) }}<a href="{{ site.phone_href }}">{{ site.phone }}</a></div>{% endif %}
+      {% if site.whatsapp_href %}<div class="line">{{ icon('whatsapp', 20) }}<a href="{{ site.whatsapp_href }}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a></div>{% endif %}
+      {% if site.email %}<div class="line">{{ icon('mail', 20) }}<a href="mailto:{{ site.email }}">{{ site.email }}</a></div>{% endif %}
+      {% if site.hours %}<div class="line">{{ icon('clock', 20) }}<span>{{ site.hours }}</span></div>{% endif %}
+    </div>{% endif %}
+    {% if branches %}<h2 style="font-size:1.4rem">Our branches</h2><div class="grid two">
+      {% for b in branches %}<div class="panel branch"><h3>{{ b.name }}</h3>
+        {% if b.address %}<div class="line">{{ icon('pin', 18) }}<span>{{ b.address }}</span></div>{% endif %}
+        {% if b.phone %}<div class="line">{{ icon('phone', 18) }}<a href="tel:{{ b.phone }}">{{ b.phone }}</a></div>{% endif %}
+        {% if b.email %}<div class="line">{{ icon('mail', 18) }}<a href="mailto:{{ b.email }}">{{ b.email }}</a></div>{% endif %}
+        {% if b.directions %}<a class="btn btn-sm btn-ghost" href="{{ b.directions }}" target="_blank" rel="noopener noreferrer">Get directions</a>{% endif %}</div>{% endfor %}</div>{% endif %}
+    {% if site.map_embed %}<iframe class="map" style="margin-top:1.25rem" src="{{ site.map_embed }}" title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>{% endif %}
+  </div>
+  <aside class="side"><div class="panel"><h2 style="font-size:1.3rem">Admission enquiry</h2>{% include "site/_enquiry_form.html" %}</div></aside>
+</div></section>
+{% endblock %}

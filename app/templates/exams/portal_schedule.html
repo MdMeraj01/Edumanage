@@ -1,0 +1,19 @@
+{% extends "base/admin_base.html" %}
+{% import "components/macros.html" as m %}
+{% block page_title %}Exams{% endblock %}
+{% block content %}
+{% if not student %}<div class="panel-card"><p class="text-muted mb-0">Your student profile is not linked yet.</p></div>{% else %}
+<div class="page-head"><div><h1>Upcoming exams</h1><div class="text-muted small">{{ student.full_name }}</div></div>
+  <a class="btn btn-outline-secondary" href="{{ results_url }}">Results</a></div>
+{% for p in papers %}
+<div class="panel-card mb-2">
+  <div class="d-flex justify-content-between align-items-start gap-2">
+    <div><div class="fw-bold">{{ p.batch.subject.name }}</div>
+      <div class="small text-muted">{{ p.exam.name }} · {{ p.exam.type_label }}</div>
+      <div class="mt-1">{{ p.exam_date.strftime('%A, %d %B %Y') }}{% if p.start_time %} · {{ p.start_time.strftime('%I:%M %p').lstrip('0') }}{% endif %}{% if p.duration_min %} · {{ p.duration_min }} min{% endif %}</div></div>
+    <div class="text-end small text-muted text-nowrap">Max marks<div class="fw-bold fs-5 text-body">{{ fmt(p.max_marks) }}</div></div>
+  </div>
+</div>
+{% else %}{{ m.empty_state("No exams coming up", "When an exam is scheduled for your batch it will appear here.", None, None) }}{% endfor %}
+{% endif %}
+{% endblock %}

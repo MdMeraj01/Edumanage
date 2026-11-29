@@ -1,0 +1,11 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = a.title %}
+{% set meta_description = a.description or ('Photos: ' ~ a.title) %}
+{% set meta_image = img(a.cover_file) %}
+{% block content %}
+{{ m.page_head(a.title, a.title, a.description or '', '/gallery', 'Gallery') }}
+<section class="section"><div class="container">
+  <div class="photos">{% for p in a.photos %}<a href="{{ img(p.filename) }}" data-lightbox data-caption="{{ p.caption or a.title }}"><img src="{{ img(p.filename) }}" alt="{{ p.caption or a.title }}" loading="lazy" width="300" height="300"></a>{% endfor %}</div>
+</div></section>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base/admin_base.html" %}
+{% import "components/macros.html" as m %}
+{% block page_title %}Message{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ msg.subject }}</h1>
+  <div class="text-muted small mt-1">{{ msg.created_at|localtime }} · {{ msg.author.full_name if msg.author else '' }} · {{ msg.branch.name }} · {{ msg.audience_label }}</div></div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('communication.index') }}">Back</a></div>
+<div class="row g-3 mb-3">
+  <div class="col-4"><div class="panel-card h-100"><div class="stat-value">{{ msg.recipient_count }}</div><div class="stat-label">People</div></div></div>
+  <div class="col-4"><div class="panel-card h-100"><div class="stat-value">{{ msg.in_app_count }}</div><div class="stat-label">Got it in the app</div></div></div>
+  <div class="col-4"><div class="panel-card h-100"><div class="stat-value">{% if msg.send_email %}{{ msg.email_sent }}{% else %}—{% endif %}</div><div class="stat-label">Emails sent{% if msg.email_failed %} ({{ msg.email_failed }} failed){% endif %}</div></div></div>
+</div>
+<div class="panel-card mb-3"><div class="small text-muted">Message</div><div style="white-space:pre-wrap">{{ msg.body }}</div></div>
+<div class="panel-card">
+  <h2>People ({{ page.total }})</h2>
+  <div class="form-text mb-2">Tap WhatsApp to open the chat with the text already written. Not everyone has a login, so this is how you reach the rest.</div>
+  {% for r in page.items %}
+  <div class="doc-row">
+    <div class="name"><strong>{{ r.name }}</strong><div class="small text-muted">{{ r.phone or 'No phone' }}
+      {% if r.in_app %}<span class="badge text-bg-success">In app</span>{% else %}<span class="badge text-bg-light border">No login</span>{% endif %}
+      {% if r.email_status == 'sent' %}<span class="badge text-bg-info">Emailed</span>{% elif r.email_status == 'failed' %}<span class="badge text-bg-danger">Email failed</span>{% endif %}</div></div>
+    {% set link = wa_link(r.phone, r.body) %}
+    {% if link %}<a class="btn btn-sm btn-outline-success" href="{{ link }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp"></i> WhatsApp</a>{% else %}<span class="small text-muted">No valid phone</span>{% endif %}
+  </div>
+  {% endfor %}
+  {{ m.pager(page, 'communication.detail', {'message_id': msg.id}) }}
+</div>
+{% endblock %}

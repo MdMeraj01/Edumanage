@@ -1,0 +1,10 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = 'Faculty' %}
+{% set meta_description = 'Meet the teachers of ' ~ site.name ~ '.' %}
+{% block content %}
+{{ m.page_head('Our faculty', 'Faculty', 'Experienced teachers who care about every student.') }}
+<section class="section"><div class="container">
+  {% if faculty %}<div class="grid">{% for f in faculty %}{{ m.person_card(f) }}{% endfor %}</div>{% else %}{{ m.empty('Our teachers will be introduced here soon.') }}{% endif %}
+</div></section>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = p.title %}
+{% set meta_description = p.meta_description or (p.body|striptags|truncate(160, True, '…')) or p.title %}
+{% block content %}
+{{ m.page_head(p.title, p.title) }}
+<section class="section"><div class="container"><div class="prose">{{ (p.body or '')|richtext }}</div></div></section>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = p.title %}
+{% set meta_description = p.summary or (p.body|striptags|truncate(160, True, '…')) or p.title %}
+{% set meta_image = img(p.cover) if p.cover else none %}
+{% block content %}
+{{ m.page_head(p.title, p.title, '', '/news', 'News') }}
+<section class="section"><div class="container"><div class="prose">
+  <p class="meta"><span class="chip">{{ p.category_label }}</span> &nbsp; {{ p.published_on.strftime('%d %B %Y') }}{% if p.event_date %} · Event on {{ p.event_date.strftime('%A, %d %B %Y') }}{% endif %}</p>
+  {% if p.cover %}<img src="{{ img(p.cover) }}" alt="{{ p.title }}" style="border-radius:16px;width:100%" width="900" height="560">{% endif %}
+  {% if p.body %}{{ p.body|richtext }}{% elif p.summary %}<p>{{ p.summary }}</p>{% endif %}
+  <p style="margin-top:2rem"><a class="btn btn-sm btn-ghost" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text={{ (p.title ~ ' ' ~ abs_url('/news/' ~ p.slug))|urlencode }}">{{ icon('whatsapp', 16) }} Share on WhatsApp</a></p>
+</div></div></section>
+{% if related %}<section class="section soft"><div class="container">{{ m.section_head('More', 'Other news') }}<div class="grid">{% for r in related %}{{ m.post_card(r) }}{% endfor %}</div></div></section>{% endif %}
+{% endblock %}

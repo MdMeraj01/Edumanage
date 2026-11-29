@@ -1,0 +1,21 @@
+{# The admission enquiry form. `form` = values to show again; posts to the public enquiry address. #}
+{% with messages = get_flashed_messages(with_categories=true) %}{% for cat, msg in messages %}<div class="alert {{ 'ok' if cat == 'success' }}" role="alert">{{ msg }}</div>{% endfor %}{% endwith %}
+<form method="post" action="{{ url_for('enquire.public_form') }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div style="position:absolute;left:-9999px" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+  {% if site.branches|length > 1 %}
+  <div class="field"><label for="branch_id">Branch</label>
+    <select id="branch_id" name="branch_id" required><option value="">Choose a branch</option>{% for b in site.branches %}<option value="{{ b.id }}" {{ 'selected' if form.get('branch_id', '')|string == b.id|string }}>{{ b.name }}{% if b.city %} · {{ b.city }}{% endif %}</option>{% endfor %}</select></div>
+  {% elif site.branches %}<input type="hidden" name="branch_id" value="{{ site.branches[0].id }}">{% endif %}
+  <div class="row2">
+    <div class="field"><label for="student_name">Student name</label><input id="student_name" name="student_name" maxlength="120" required value="{{ form.get('student_name', '') }}"></div>
+    <div class="field"><label for="guardian_name">Parent name</label><input id="guardian_name" name="guardian_name" maxlength="120" value="{{ form.get('guardian_name', '') }}"></div>
+  </div>
+  <div class="row2">
+    <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" inputmode="tel" maxlength="20" required value="{{ form.get('phone', '') }}"></div>
+    <div class="field"><label for="class_interest">Class or course</label><input id="class_interest" name="class_interest" maxlength="80" value="{{ form.get('class_interest', '') }}"></div>
+  </div>
+  <div class="field"><label for="notes">Anything else? (optional)</label><textarea id="notes" name="notes" rows="3" maxlength="2000">{{ form.get('notes', '') }}</textarea></div>
+  <button class="btn btn-lg" style="width:100%">Send enquiry</button>
+  <p class="meta" style="margin:.7rem 0 0">We will call you back soon. Your details are used only to answer your enquiry.</p>
+</form>

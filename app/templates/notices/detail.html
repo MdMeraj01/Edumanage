@@ -1,0 +1,19 @@
+{% extends "base/admin_base.html" %}
+{% block page_title %}Notice{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% if n.pinned %}<i class="bi bi-pin-angle-fill text-warning"></i> {% endif %}{{ n.title }}</h1>
+    <div class="text-muted small mt-1">{{ n.created_at|localtime('%d %b %Y') }} · {{ n.audience_label }}{% if n.batch %} · {{ n.batch.name }}{% endif %} · {{ n.branch.name if n.branch else 'All branches' }}{% if n.author %} · {{ n.author.full_name }}{% endif %}{% if n.expires_on %} · shown until {{ n.expires_on.strftime('%d %b %Y') }}{% endif %}</div></div>
+  <div class="d-flex flex-wrap gap-2 stack-sm">
+    <a class="btn btn-outline-secondary" href="{{ url_for('notices.index') }}">Back</a>
+    {% if can_manage and current_user.has_permission('notices.edit') %}<a class="btn btn-outline-secondary" href="{{ url_for('notices.edit', notice_id=n.id) }}"><i class="bi bi-pencil"></i> Edit</a>{% endif %}
+    {% if can_manage and current_user.has_permission('notices.delete') %}
+    <form method="post" action="{{ url_for('notices.delete', notice_id=n.id) }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-danger w-100" data-confirm="People will no longer see this notice." data-title="Delete notice?" data-ok-label="Delete">Delete</button></form>{% endif %}
+  </div>
+</div>
+<div class="panel-card">
+  <div style="white-space:pre-wrap">{{ n.body }}</div>
+  {% if n.attachment %}<div class="mt-3"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('notices.file', notice_id=n.id) }}" target="_blank" rel="noopener"><i class="bi bi-paperclip"></i> {{ n.attachment_name }}</a></div>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = 'Results and toppers' %}
+{% set meta_description = 'The achievements of our students at ' ~ site.name ~ '.' %}
+{% block content %}
+{{ m.page_head('Results and toppers', 'Results', 'Hard work of our students, shown with their permission.') }}
+<section class="section"><div class="container">
+  {% if achievers %}<div class="grid">{% for a in achievers %}{{ m.achiever_card(a) }}{% endfor %}</div>{% else %}{{ m.empty('Our results will be shown here soon.') }}{% endif %}
+</div></section>
+{% endblock %}

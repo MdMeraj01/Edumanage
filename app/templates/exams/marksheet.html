@@ -1,0 +1,75 @@
+{% extends "base/admin_base.html" %}
+{% import "components/ai.html" as aim %}
+{% set can_ai = ai_enabled and current_user.role.name in ['owner', 'branch_admin'] and current_user.has_permission('results.view') %}
+{% block page_title %}Marksheet{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Marksheet</h1><div class="text-muted small mt-1">{{ exam.name }} · {{ exam.session.name }}</div></div>
+  <div class="d-flex flex-wrap gap-2 stack-sm">
+    <a class="btn btn-outline-secondary" href="{{ back_url }}">Back</a>
+    <a class="btn btn-outline-secondary" href="#" onclick="window.print();return false;"><i class="bi bi-printer"></i> Print</a>
+    <a class="btn btn-em" href="{{ pdf_url }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+  </div>
+</div>
+<div class="panel-card">
+  <div class="text-center mb-3"><div class="fw-bold fs-5">{{ inst.name if inst else institute_name }}</div>
+    <div class="small text-muted">{{ branch.name }}{% if branch.city %}, {{ branch.city }}{% endif %}</div></div>
+  <dl class="kv"><dt>Student</dt><dd>{{ student.full_name }}</dd><dt>Student ID</dt><dd>{{ student.student_code }}</dd><dt>Class</dt><dd>{{ student.class_name }}</dd>
+    <dt>Exam</dt><dd>{{ exam.name }} ({{ exam.type_label }})</dd></dl>
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Subject</th><th>Date</th><th class="text-end">Max</th><th class="text-end">Pass</th><th class="text-end">Obtained</th><th>Grade</th><th>Result</th></tr></thead>
+    <tbody>
+    {% for s in row.subjects %}
+      <tr><td>{{ s.paper.subject_name }}{% if s.remark %}<div class="small text-muted">{{ s.remark }}</div>{% endif %}</td><td>{{ s.paper.exam_date.strftime('%d %b %Y') }}</td>
+        <td class="text-end">{{ fmt(s.max) }}</td><td class="text-end">{{ fmt(s.pass_marks) }}</td>
+        <td class="text-end fw-bold">{{ 'AB' if s.absent else fmt(s.obtained) }}</td>
+        <td><span class="badge text-bg-{{ grade_colors.get(s.grade, 'secondary') }}">{{ s.grade }}</span></td>
+        <td>{{ 'Pass' if s.passed else 'Fail' }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr class="fw-bold"><td colspan="2">Total</td><td class="text-end">{{ fmt(row.max) }}</td><td></td><td class="text-end">{{ fmt(row.obtained) }}</td><td>{{ row.grade }}</td><td>{{ 'Pass' if row.passed else 'Fail' }}</td></tr></tfoot>
+  </table></div>
+  <div class="row g-3 text-center">
+    <div class="col-4"><div class="stat-value">{{ row.percent }}%</div><div class="stat-label">Percentage</div></div>
+    <div class="col-4"><div class="stat-value">{{ row.rank }}</div><div class="stat-label">Rank</div></div>
+    <div class="col-4"><div class="stat-value">{{ 'PASS' if row.passed else 'FAIL' }}</div><div class="stat-label">Result</div></div>
+  </div>
+</div>
+{% if can_ai %}
+<div class="ai-box mt-3" id="ai-box">
+  <h3><i class="bi bi-stars"></i> AI remarks for this student</h3>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <div style="min-width:10rem">{{ aim.language_select('ai-language') }}</div>
+    <button type="button" class="btn btn-outline-secondary" id="ai-go" data-ai-url="{{ url_for('ai.exam_remarks', exam_id=exam.id, student_id=student.id) }}"><i class="bi bi-magic"></i> Write remarks</button>
+  </div>
+  <div id="ai-msg" class="mt-2"></div>
+  <div id="ai-result" hidden class="mt-2">
+    <div class="small text-muted">Teacher's remark</div><div class="ai-out mb-2" id="ai-teacher"></div>
+    <div class="small text-muted">Summary for the parent</div><div class="ai-out mb-2" id="ai-parent"></div>
+    <div class="small text-muted">Practise next</div><ul class="mb-2" id="ai-focus"></ul>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="ai-copy"><i class="bi bi-clipboard"></i> Copy parent summary</button>
+  </div>
+  <div class="form-text mt-2">Only the first name, class and these marks go to the AI. Remarks are not saved or shown to the student: copy what you want to use.</div>
+</div>
+{% endif %}
+{% endblock %}
+{% block page_scripts %}{% if can_ai %}<script>
+  (function () {
+    var go = document.getElementById('ai-go');
+    if (!go || !window.EduAI) { return; }
+    var $ = function (id) { return document.getElementById(id); };
+    go.addEventListener('click', function () {
+      EduAI.busy(go, true); EduAI.say($('ai-msg'), '');
+      EduAI.post(go.dataset.aiUrl, { language: $('ai-language').value }).then(function (r) {
+        $('ai-teacher').textContent = r.teacher_remark; $('ai-parent').textContent = r.parent_summary;
+        var ul = $('ai-focus'); ul.innerHTML = '';
+        (r.focus_areas || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+        $('ai-result').hidden = false;
+      }).catch(function (e) { EduAI.say($('ai-msg'), e.message); }).then(function () { EduAI.busy(go, false); });
+    });
+    $('ai-copy').addEventListener('click', function () {
+      (navigator.clipboard ? navigator.clipboard.writeText($('ai-parent').textContent) : Promise.reject()).then(
+        function () { EduAI.say($('ai-msg'), 'Copied.', 'success'); }, function () { EduAI.say($('ai-msg'), 'Select the text and press Ctrl+C.', 'info'); });
+    });
+  })();
+</script>{% endif %}{% endblock %}

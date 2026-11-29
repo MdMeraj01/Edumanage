@@ -1,0 +1,70 @@
+{% extends "base/admin_base.html" %}
+{% import "components/ai.html" as aim %}
+{% block page_title %}{{ 'Edit notice' if n else 'New notice' }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ 'Edit notice' if n else 'New notice' }}</h1></div>
+{% set aud = form.get('audience') or (n.audience if n else 'all') %}
+<form method="post" enctype="multipart/form-data" class="panel-card" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-3">
+    {% if ai_enabled and not n %}
+    <div class="col-12"><div class="ai-box" id="ai-box">
+      <h3><i class="bi bi-stars"></i> Write with AI</h3>
+      <div class="row g-2">
+        <div class="col-12"><input class="form-control" id="ai-purpose" maxlength="600" aria-label="What is the notice about?"
+          placeholder="What is the notice about? e.g. unit test from 5 Dec, bring admit card, syllabus chapters 1 to 4"></div>
+        <div class="col-6 col-md-3">{{ aim.language_select('ai-language') }}</div>
+        <div class="col-6 col-md-3">{{ aim.tone_select('ai-tone') }}</div>
+        <div class="col-12 col-md-auto"><button type="button" class="btn btn-outline-secondary" id="ai-go" data-ai-url="{{ url_for('ai.message') }}"><i class="bi bi-magic"></i> Write the notice</button></div>
+      </div>
+      <div id="ai-msg" class="mt-2"></div>
+      <div class="form-text">The AI only writes a draft into the Title and Notice boxes. Read and change it before you publish.</div>
+    </div></div>
+    {% endif %}
+    <div class="col-12"><label class="form-label" for="title">Title</label>
+      <input class="form-control" id="title" name="title" maxlength="150" required value="{{ form.get('title') or (n.title if n else '') }}" placeholder="e.g. Holiday on Monday"></div>
+    <div class="col-12"><label class="form-label" for="body">Notice</label>
+      <textarea class="form-control" id="body" name="body" rows="6" maxlength="5000" required>{{ form.get('body') or (n.body if n else '') }}</textarea></div>
+    <div class="col-12 col-md-6"><label class="form-label" for="audience">Who is it for?</label>
+      <select class="form-select" id="audience" name="audience" onchange="document.getElementById('batch-box').classList.toggle('d-none', this.value!=='students_parents')">{% for k, label in audiences %}<option value="{{ k }}" {{ 'selected' if aud == k }}>{{ label }}</option>{% endfor %}</select></div>
+    {% if not n and current_user.is_owner %}
+    <div class="col-12 col-md-6"><label class="form-label" for="branch_id">Branch</label>
+      <select class="form-select" id="branch_id" name="branch_id"><option value="">All branches</option>{% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if form.get('branch_id', type=int) == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>
+    {% endif %}
+    {% if not n %}
+    <div class="col-12 col-md-6 {{ 'd-none' if aud != 'students_parents' }}" id="batch-box"><label class="form-label" for="batch_id">Only one batch (optional)</label>
+      <select class="form-select" id="batch_id" name="batch_id"><option value="">Everyone in the branch</option>{% for b in batches %}<option value="{{ b.id }}" {{ 'selected' if form.get('batch_id', type=int) == b.id }}>{{ b.name }}{% if current_user.is_owner %} · {{ b.branch.name }}{% endif %}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div class="col-12 col-md-6"><label class="form-label" for="expires_on">Show until (optional)</label>
+      <input class="form-control" type="date" id="expires_on" name="expires_on" min="{{ today.isoformat() }}" value="{{ form.get('expires_on') or (n.expires_on.isoformat() if n and n.expires_on else '') }}"></div>
+    <div class="col-12 col-md-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" id="pinned" name="pinned" value="1" {{ 'checked' if form.get('pinned') or (n and n.pinned and not form) }}><label class="form-check-label" for="pinned">Pin to the top</label></div></div>
+    <div class="col-12"><label class="form-label" for="file">File (optional)</label>
+      <input class="form-control" type="file" id="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt"><div class="form-text">PDF, image, Word, PowerPoint, Excel or text. Up to 10 MB.</div>
+      {% if n and n.attachment %}<div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="rm" name="remove_file" value="1"><label class="form-check-label" for="rm">Remove the current file ({{ n.attachment_name }})</label></div>{% endif %}</div>
+  </div>
+  {% if not n %}<div class="form-text mt-3">Everyone in the audience who has a login gets a notification on their bell.</div>{% endif %}
+  <div class="d-flex gap-2 mt-3 stack-sm"><button class="btn btn-em">{{ 'Save changes' if n else 'Publish notice' }}</button><a class="btn btn-outline-secondary" href="{{ url_for('notices.index') }}">Cancel</a></div>
+</form>
+{% endblock %}
+{% block page_scripts %}{% if ai_enabled and not n %}<script>
+  (function () {
+    var go = document.getElementById('ai-go');
+    if (!go || !window.EduAI) { return; }
+    var purpose = document.getElementById('ai-purpose');
+    function run() {
+      var aud = document.getElementById('audience');
+      EduAI.busy(go, true); EduAI.say(document.getElementById('ai-msg'), '');
+      EduAI.post(go.dataset.aiUrl, {
+        target: 'notice', purpose: purpose.value, language: document.getElementById('ai-language').value,
+        tone: document.getElementById('ai-tone').value, current: document.getElementById('body').value,
+        audience: aud.options[aud.selectedIndex].textContent
+      }).then(function (r) {
+        EduAI.fill(document.getElementById('body'), r.body);
+        if (r.subject) { EduAI.fill(document.getElementById('title'), r.subject); }
+      }).catch(function (e) { EduAI.say(document.getElementById('ai-msg'), e.message); })
+        .then(function () { EduAI.busy(go, false); });
+    }
+    go.addEventListener('click', run);
+    purpose.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+  })();
+</script>{% endif %}{% endblock %}

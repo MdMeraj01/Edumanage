@@ -1,0 +1,5 @@
+{# Small pieces shared by the AI boxes. Every AI box only writes a DRAFT: a person reads it and presses the real button. #}
+{% macro language_select(id) %}<select class="form-select" id="{{ id }}" aria-label="Language">
+  <option value="en">English</option><option value="hi">हिन्दी (Hindi)</option><option value="mr">मराठी (Marathi)</option><option value="hinglish">Hinglish</option></select>{% endmacro %}
+{% macro tone_select(id) %}<select class="form-select" id="{{ id }}" aria-label="Tone">
+  <option value="friendly">Friendly</option><option value="formal">Formal</option><option value="firm">Polite but firm</option><option value="short">Very short</option></select>{% endmacro %}

@@ -1,0 +1,110 @@
+{%- set page_title = (meta_title ~ ' | ' ~ site.name) if meta_title else site.site_title -%}
+{%- set page_desc = meta_description or site.s.meta_description or site.tagline or (site.name ~ ' — Admissions, courses, attendance, fees, results & live student-parent portal.') -%}
+{%- set share_img = meta_image or site.og_image or url_for('pwa.share_card') -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title }}</title>
+  <meta name="description" content="{{ page_desc|truncate(170, True, '…') }}">
+  {% if site.s.keywords %}<meta name="keywords" content="{{ site.s.keywords }}">{% endif %}
+  {% if noindex %}<meta name="robots" content="noindex,nofollow">{% endif %}
+  <link rel="canonical" href="{{ abs_url(canonical_path or request.path) }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ site.name }}">
+  <meta property="og:title" content="{{ page_title }}">
+  <meta property="og:description" content="{{ page_desc|truncate(200, True, '…') }}">
+  <meta property="og:url" content="{{ abs_url(canonical_path or request.path) }}">
+  <meta property="og:image" content="{{ abs_url(share_img) }}">
+  <meta property="og:image:alt" content="{{ page_title }}">
+  {% if not meta_image and not site.og_image %}<meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">{% endif %}
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ page_title }}">
+  <meta name="twitter:description" content="{{ page_desc|truncate(200, True, '…') }}">
+  <meta name="twitter:image" content="{{ abs_url(share_img) }}">
+  {% include "components/pwa_head.html" %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css', v='6') }}">
+  <style>:root { --primary: {{ site.primary }}; --primary-dark: {{ site.primary_dark }}; }</style>
+  <script>document.documentElement.classList.add('js');</script>
+  {% if jsonld %}<script type="application/ld+json">{{ jsonld|tojson }}</script>{% endif %}
+  {% if site.ga_id %}<script async src="https://www.googletagmanager.com/gtag/js?id={{ site.ga_id }}"></script>
+  <script data-ga="{{ site.ga_id }}">window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',document.currentScript.dataset.ga);</script>{% endif %}
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  {% if site.s.announcement %}<div class="announce">{% if site.s.announcement_link %}<a href="{{ site.s.announcement_link }}" rel="noopener">{{ site.s.announcement }}</a>{% else %}{{ site.s.announcement }}{% endif %}</div>{% endif %}
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="/" aria-label="{{ site.name }} home">
+        {% if site.logo %}<img src="{{ site.logo }}" alt="" width="42" height="42">{% else %}<span class="mark">{{ site.name[:1]|upper }}</span>{% endif %}
+        <span class="t">{{ site.name }}</span>
+      </a>
+      <nav class="menu" id="menu" aria-label="Main">
+        {% for label, path, key in site.menu %}<a href="{{ path }}" class="{{ 'on' if (path == '/' and request.path == '/') or (path != '/' and request.path.startswith(path)) }}">{{ label }}</a>{% endfor %}
+        {% for label, path, key in site.page_menu %}<a href="{{ path }}" class="{{ 'on' if request.path == path }}">{{ label }}</a>{% endfor %}
+      </nav>
+      <div class="nav-actions">
+        {% if dash_url() %}<a class="btn btn-sm btn-ghost" href="{{ dash_url() }}">{{ icon('user', 16) }} Dashboard</a>
+        {% else %}<a class="btn btn-sm btn-ghost" href="{{ url_for('auth.login') }}">{{ icon('user', 16) }} Login</a>{% endif %}
+        <a class="btn btn-sm" href="{{ url_for('enquire.public_form') }}">{{ site.s.cta_text }}</a>
+      </div>
+      <button class="burger" id="burger" aria-label="Menu" aria-controls="menu" aria-expanded="false">{{ icon('menu', 26) }}</button>
+    </div>
+  </header>
+
+  <main id="main">{% block content %}{% endblock %}</main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <div class="foot-logo">
+            {% if site.logo %}<img src="{{ site.logo }}" alt="" width="42" height="42">{% else %}<span class="mark">{{ site.name[:1]|upper }}</span>{% endif %}
+            <h4>{{ site.name }}</h4>
+          </div>
+          <p class="foot-desc">{{ site.s.footer_text or site.tagline }}</p>
+          <div class="foot-actions">
+            <a class="btn btn-sm" href="{{ url_for('enquire.public_form') }}">Admission enquiry</a>
+            {% if dash_url() %}<a class="btn btn-sm btn-ghost" href="{{ dash_url() }}">Dashboard</a>
+            {% else %}<a class="btn btn-sm btn-ghost" href="{{ url_for('auth.login') }}">Student / parent login</a>{% endif %}
+          </div>
+          {% if site.social %}<div class="social">{% for label, url in site.social %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ label }}">{{ icon(SOCIAL_ICON.get(label, 'x'), 18) }}</a>{% endfor %}</div>{% endif %}
+        </div>
+        <div class="foot-col">
+          <h4>Explore</h4>
+          <ul class="foot-links{{ ' foot-links-2col' if site.menu|length > 4 else '' }}">
+            {% for label, path, key in site.menu %}{% if path != '/' %}<li><a href="{{ path }}">{{ label }}</a></li>{% endif %}{% endfor %}
+            {% if not site.show.testimonials and site.s.get('show_testimonials', '1') == '1' %}<li><a href="/reviews">Reviews</a></li>{% endif %}
+            {% if site.show.faqs %}<li><a href="/faq">FAQs</a></li>{% endif %}
+          </ul>
+        </div>
+        <div class="foot-col">
+          <h4>{{ 'Courses' if site.footer_courses else 'Quick links' }}</h4>
+          <ul class="foot-links">
+            {% for title, path in site.footer_courses[:4] %}<li><a href="{{ path }}">{{ title }}</a></li>{% endfor %}
+            {% if site.footer_courses %}<li><a class="foot-more" href="/courses">All courses &rarr;</a></li>
+            {% else %}<li><a href="/contact">Contact us</a></li>{% endif %}
+          </ul>
+        </div>
+        <div class="foot-contact">
+          <h4>Contact</h4>
+          {% if site.address %}<div class="line">{{ icon('pin', 18) }}<span>{{ site.address }}</span></div>{% endif %}
+          {% if site.phone %}<div class="line">{{ icon('phone', 18) }}<a href="{{ site.phone_href }}">{{ site.phone }}</a></div>{% endif %}
+          {% if site.email %}<div class="line">{{ icon('mail', 18) }}<a href="mailto:{{ site.email }}">{{ site.email }}</a></div>{% endif %}
+          {% if site.hours %}<div class="line">{{ icon('clock', 18) }}<span>{{ site.hours }}</span></div>{% endif %}
+          {% if site.address %}<a class="foot-card-link" href="/contact">View map &amp; branches &rarr;</a>{% endif %}
+        </div>
+      </div>
+      <div class="foot-bottom"><span>&copy; {{ now_year }} {{ site.s.copyright or site.name }}. All rights reserved.</span>
+        <span class="foot-legal">{% for title, path in site.footer_pages %}<a href="{{ path }}">{{ title }}</a>{{ ' · ' if not loop.last }}{% endfor %}
+          <button type="button" class="btn btn-sm" data-install-app hidden>Install app</button></span></div>
+    </div>
+  </footer>
+  {% if site.whatsapp_href %}<a class="float-wa" href="{{ site.whatsapp_href }}?text={{ ('Hello ' ~ site.name ~ ', I would like to know more.')|urlencode }}" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">{{ icon('whatsapp', 28) }}</a>{% endif %}
+  {% if ai_enabled and request.endpoint != 'enquire.public_form' %}<script src="{{ url_for('static', filename='js/site_chat.js') }}" data-url="{{ url_for('ai.site_chat') }}" data-name="{{ site.name }}"></script>{% endif %}
+  <script defer src="{{ url_for('static', filename='js/site.js', v='3') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/pwa.js', v='2') }}"></script>
+</body>
+</html>

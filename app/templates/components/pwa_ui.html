@@ -1,0 +1,39 @@
+{# Notification question, iPhone install tip, install bar and the small pop-ups. Shown only on signed-in pages. #}
+<div class="modal fade" id="pushPrompt" tabindex="-1" aria-labelledby="pushPromptTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content text-center p-3">
+      <div class="modal-body">
+        <img src="{{ url_for('pwa.icon', name='96.png') }}" width="72" height="72" alt="" class="mb-3 rounded-4">
+        <h2 class="h5" id="pushPromptTitle">Stay updated, the moment it happens</h2>
+        <p class="text-muted mb-3">Turn on notifications to get fee receipts, attendance, homework, results, notices and class changes straight on your phone. The app icon will also show how many new items you have.</p>
+        <button type="button" class="btn btn-em w-100 mb-2" id="pushAllow"><i class="bi bi-bell"></i> Allow notifications</button>
+        <button type="button" class="btn btn-link text-muted w-100" id="pushLater" data-bs-dismiss="modal">Not now</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="iosPrompt" tabindex="-1" aria-labelledby="iosPromptTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content p-3">
+      <div class="modal-body">
+        <h2 class="h5" id="iosPromptTitle">Add this app to your iPhone</h2>
+        <p class="text-muted">To get notifications on iPhone or iPad, the app must be on your Home Screen:</p>
+        <ol class="mb-3">
+          <li>Tap the <strong>Share</strong> button <i class="bi bi-box-arrow-up"></i> at the bottom of Safari.</li>
+          <li>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+          <li>Open the app from your Home Screen and tap <strong>Allow notifications</strong>.</li>
+        </ol>
+        <button type="button" class="btn btn-em w-100" id="iosOk" data-bs-dismiss="modal">Got it</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="installBar" class="em-install-bar" hidden>
+  <div class="d-flex align-items-center gap-2"><img src="{{ url_for('pwa.icon', name='96.png') }}" width="36" height="36" alt="" class="rounded-3">
+    <div class="small"><strong>Install the app</strong><div class="text-muted">Opens faster, works like any app.</div></div></div>
+  <div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-em" id="installYes">Install</button><button type="button" class="btn btn-sm btn-link text-muted" id="installNo">Not now</button></div>
+</div>
+
+<div id="toastBox" class="em-toast-box" aria-live="polite"></div>

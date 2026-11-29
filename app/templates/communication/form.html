@@ -1,0 +1,76 @@
+{% extends "base/admin_base.html" %}
+{% import "components/ai.html" as aim %}
+{% block page_title %}New message{% endblock %}
+{% block content %}
+<div class="page-head"><h1>New message</h1><a class="btn btn-outline-secondary" href="{{ url_for('communication.index') }}">Back</a></div>
+<form method="post" class="panel-card" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-3">
+    {% if branches %}<div class="col-12 col-md-4"><label class="form-label" for="branch_id">Branch</label>
+      <select class="form-select" id="branch_id" name="branch_id" required><option value="">Choose a branch</option>{% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if form.get('branch_id', type=int) == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
+    <div class="col-12 col-md-4"><label class="form-label" for="kind">Send to</label>
+      <select class="form-select" id="kind" name="kind">{% for k, label in kinds %}<option value="{{ k }}" {{ 'selected' if kind == k }}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-4" id="box-batch"><label class="form-label" for="batch_id">Batch</label>
+      <select class="form-select" id="batch_id" name="batch_id"><option value="">Choose a batch</option>{% for b in batches %}<option value="{{ b.id }}" {{ 'selected' if form.get('batch_id', type=int) == b.id }}>{{ b.name }}{% if branches %} · {{ b.branch.name }}{% endif %}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-4" id="box-class"><label class="form-label" for="class_name">Class (optional)</label>
+      <select class="form-select" id="class_name" name="class_name"><option value="">All classes</option>{% for c in classes %}<option value="{{ c }}" {{ 'selected' if form.get('class_name') == c }}>{{ c }}</option>{% endfor %}</select></div>
+    {% if ai_enabled %}
+    <div class="col-12"><div class="ai-box" id="ai-box">
+      <h3><i class="bi bi-stars"></i> Write with AI</h3>
+      <div class="row g-2">
+        <div class="col-12"><input class="form-control" id="ai-purpose" maxlength="600" aria-label="What do you want to say?"
+          placeholder="What do you want to say? e.g. Monday holiday, classes start again Tuesday (any language, rough words are fine)"></div>
+        <div class="col-6 col-md-3">{{ aim.language_select('ai-language') }}</div>
+        <div class="col-6 col-md-3">{{ aim.tone_select('ai-tone') }}</div>
+        <div class="col-12 col-md-auto"><button type="button" class="btn btn-outline-secondary" id="ai-go" data-ai-url="{{ url_for('ai.message') }}"><i class="bi bi-magic"></i> Write the message</button></div>
+      </div>
+      <div id="ai-msg" class="mt-2"></div>
+      <div class="form-text">The AI only writes a draft into the boxes below (it improves what is already there). Read it, change it, then send. Names and amounts are filled in by the app for each person.</div>
+    </div></div>
+    {% endif %}
+    <div class="col-12"><label class="form-label" for="subject">Subject</label>
+      <input class="form-control" id="subject" name="subject" maxlength="150" required value="{{ form.get('subject') or ('Fee reminder' if kind == 'dues' else '') }}"></div>
+    <div class="col-12"><label class="form-label" for="body">Message</label>
+      <textarea class="form-control" id="body" name="body" rows="5" maxlength="1000" required>{{ form.get('body') or default_body }}</textarea>
+      <div class="form-text">Each person gets their own text. You can use:
+        {% for k, label in placeholders.items() %}<code>{{ '{' ~ k ~ '}' }}</code> ({{ label }}){{ ', ' if not loop.last }}{% endfor %}.</div></div>
+    <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="send_email" name="send_email" value="1" {{ 'checked' if form.get('send_email') }} {{ '' if email_ready else 'disabled' }}>
+      <label class="form-check-label" for="send_email">Also send by email{{ '' if email_ready else ' (email is not set up on this server)' }}</label></div>
+      <div class="form-text">Everyone with a login gets it on their bell. After sending you get a WhatsApp link for each person.</div></div>
+  </div>
+  <div class="d-flex gap-2 mt-4 stack-sm"><button class="btn btn-em" data-confirm="The message is sent right away and cannot be taken back." data-title="Send message?" data-ok-label="Send">Send message</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('communication.index') }}">Cancel</a></div>
+</form>
+<script>
+  (function () {
+    var kind = document.getElementById('kind');
+    function show() {
+      document.getElementById('box-batch').classList.toggle('d-none', kind.value !== 'batch');
+      document.getElementById('box-class').classList.toggle('d-none', kind.value !== 'students');
+    }
+    kind.addEventListener('change', show); show();
+  })();
+</script>
+{% endblock %}
+{% block page_scripts %}{% if ai_enabled %}<script>
+  (function () {
+    var go = document.getElementById('ai-go');
+    if (!go || !window.EduAI) { return; }
+    var purpose = document.getElementById('ai-purpose');
+    function run() {
+      var kindSel = document.getElementById('kind');
+      EduAI.busy(go, true); EduAI.say(document.getElementById('ai-msg'), '');
+      EduAI.post(go.dataset.aiUrl, {
+        target: 'message', purpose: purpose.value, language: document.getElementById('ai-language').value,
+        tone: document.getElementById('ai-tone').value, current: document.getElementById('body').value,
+        audience: kindSel.options[kindSel.selectedIndex].textContent
+      }).then(function (r) {
+        EduAI.fill(document.getElementById('body'), r.body);
+        if (r.subject) { EduAI.fill(document.getElementById('subject'), r.subject); }
+      }).catch(function (e) { EduAI.say(document.getElementById('ai-msg'), e.message); })
+        .then(function () { EduAI.busy(go, false); });
+    }
+    go.addEventListener('click', run);
+    purpose.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+  })();
+</script>{% endif %}{% endblock %}

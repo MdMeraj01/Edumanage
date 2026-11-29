@@ -1,0 +1,30 @@
+{% extends "base/admin_base.html" %}
+{% import "components/macros.html" as m %}
+{% block page_title %}Messages{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Messages</h1><div class="text-muted small mt-1">Send a message to a batch, all students, students with overdue fees, or teachers.</div></div>
+  {% if current_user.has_permission('notifications.create') %}
+  <div class="d-flex flex-wrap gap-2 stack-sm">
+    <form method="post" action="{{ url_for('communication.reminders') }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-secondary w-100" data-confirm="Sends today's automatic reminders (fees, homework, exams, birthdays, follow-ups, classes starting soon) to the right people. Nobody gets the same reminder twice." data-title="Send reminders now?" data-ok-label="Send"><i class="bi bi-bell"></i> Send reminders now</button></form>
+    <a class="btn btn-outline-secondary" href="{{ url_for('communication.new', kind='dues') }}"><i class="bi bi-cash-coin"></i> Fee reminder</a>
+    <a class="btn btn-em" href="{{ url_for('communication.new') }}"><i class="bi bi-plus-lg"></i> New message</a></div>{% endif %}</div>
+{% if page.items %}
+<table class="table table-cards align-middle">
+  <thead><tr><th>Message</th><th>To</th><th>People</th><th>In the app</th><th>Email</th><th></th></tr></thead>
+  <tbody>
+  {% for x in page.items %}
+    <tr>
+      <td class="person-td" data-label="Message"><strong>{{ x.subject }}</strong><div class="small text-muted">{{ x.created_at|localtime('%d %b %Y, %I:%M %p') }}{% if x.author %} · {{ x.author.full_name }}{% endif %} · {{ x.branch.name }}</div></td>
+      <td data-label="To" class="small">{{ x.audience_label }}</td>
+      <td data-label="People">{{ x.recipient_count }}</td>
+      <td data-label="In the app">{{ x.in_app_count }}</td>
+      <td data-label="Email">{% if x.send_email %}{{ x.email_sent }} sent{% if x.email_failed %}, <span class="text-danger">{{ x.email_failed }} failed</span>{% endif %}{% else %}—{% endif %}</td>
+      <td class="actions text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('communication.detail', message_id=x.id) }}">Open</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{{ m.pager(page, 'communication.index', args) if page.pages > 1 }}
+{% else %}{{ m.empty_state("No messages sent yet", "Send a reminder or an announcement. Everyone with a login gets it on their bell, and you get a WhatsApp link for each parent.", url_for('communication.new'), "New message") }}{% endif %}
+{% endblock %}

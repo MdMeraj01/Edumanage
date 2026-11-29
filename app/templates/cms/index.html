@@ -1,0 +1,67 @@
+{% extends "base/admin_base.html" %}
+{% block page_title %}Website{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Website</h1><div class="text-muted small mt-1">Everything visitors see on your public website.</div></div>
+  <div class="d-flex flex-wrap gap-2 stack-sm"><a class="btn btn-outline-secondary" href="/" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> View website</a>
+    <a class="btn btn-em" href="{{ url_for('cms.settings') }}"><i class="bi bi-sliders"></i> Settings</a></div></div>
+
+{% if tips %}<div class="panel-card mb-3"><h2>To finish your website</h2>
+  <ul class="mb-0">{% for text, link in tips %}<li><a href="{{ link }}">{{ text }}</a></li>{% endfor %}</ul></div>{% endif %}
+
+<div class="row g-3 mb-3">
+  {% for c in cards %}
+  <div class="col-12 col-sm-6 col-xl-3"><a class="panel-card h-100 d-block text-decoration-none text-reset" href="{{ url_for('cms.list_', key=c.key) }}">
+    <div class="d-flex justify-content-between align-items-center"><i class="bi {{ c.ent.icon }} fs-3 text-muted"></i>
+      <span class="small text-muted">{{ c.live }} live of {{ c.total }}{% if c.key == 'testimonials' and c.pending %} · <span class="badge text-bg-warning">{{ c.pending }} pending</span>{% endif %}</span></div>
+    <div class="fw-bold mt-2">{{ c.ent.plural }}</div><div class="small text-muted">{{ c.ent.help }}</div></a></div>
+  {% endfor %}
+</div>
+
+<div class="panel-card mb-3">
+  <h2 class="h5 mb-1"><i class="bi bi-share"></i> Share with clients &amp; parents</h2>
+  <p class="text-muted small mb-2">Sending this message includes full details and your branded preview card with logo when pasted in WhatsApp or Telegram.</p>
+  {% set site_url = abs_url('/') %}
+  {% set login_url = abs_url(url_for('auth.login')) %}
+  {% set share_msg %}{{ site.name }} — {{ site.tagline or 'Smart Campus & Coaching Management Portal' }}
+
+Explore courses, results, reviews &amp; online admission enquiry:
+{{ site_url }}
+
+Student / Parent / Staff Login:
+{{ login_url }}{% endset %}
+  <textarea class="form-control form-control-sm mb-2" id="client-share-msg" rows="5" readonly>{{ share_msg }}</textarea>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-sm btn-em" id="copy-share-msg"><i class="bi bi-clipboard"></i> Copy full text &amp; link</button>
+    <a class="btn btn-sm btn-outline-success" target="_blank" rel="noopener noreferrer"
+       href="https://wa.me/?text={{ share_msg|urlencode }}"><i class="bi bi-whatsapp"></i> Send via WhatsApp</a>
+  </div>
+</div>
+
+<div class="panel-card">
+  <h2>Sample content</h2>
+  <p class="text-muted">Want to see how the website looks when it is full? Add example courses, FAQs, testimonials and pages. They are marked as samples, so you can remove them all with one button later.</p>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="{{ url_for('cms.sample_load') }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary">Add sample content</button></form>
+    {% if has_sample %}<form method="post" action="{{ url_for('cms.sample_remove') }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-danger" data-confirm="All sample items will be deleted. Things you wrote yourself stay." data-title="Remove sample content?" data-ok-label="Remove">Remove sample content</button></form>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+  (function () {
+    var btn = document.getElementById("copy-share-msg"), box = document.getElementById("client-share-msg");
+    if (!btn || !box) { return; }
+    btn.addEventListener("click", function () {
+      var done = function () {
+        var orig = btn.innerHTML;
+        btn.innerHTML = '<i class="bi bi-check2"></i> Copied!';
+        setTimeout(function () { btn.innerHTML = orig; }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(box.value).then(done).catch(function () { box.select(); document.execCommand("copy"); done(); });
+      } else { box.select(); document.execCommand("copy"); done(); }
+    });
+  })();
+</script>
+{% endblock %}

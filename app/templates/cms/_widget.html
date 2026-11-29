@@ -1,0 +1,48 @@
+{# One form field, drawn from its description `f` (kind: text, textarea, rich, lines, int, bool, date, select, slug, image,
+   url, color, phone, email, map, ga). `v` is the current value. #}
+{% macro widget(f, v) %}
+{% set id = 'f_' ~ f.name %}
+<div class="mb-3">
+{% if f.kind == 'bool' %}
+  <div class="form-check"><input class="form-check-input" type="checkbox" id="{{ id }}" name="{{ f.name }}" value="1" {{ 'checked' if v in (True, '1', 1, 'on') }}>
+    <label class="form-check-label" for="{{ id }}">{{ f.label }}</label></div>
+{% elif f.kind == 'rich' %}
+  <div class="form-label" id="{{ id }}_label">{{ f.label }}{% if f.required %} <span class="text-danger">*</span>{% endif %}</div>
+  <div class="rt">
+    <div class="rt-bar">
+      <button type="button" data-cmd="bold" title="Bold"><b>B</b></button><button type="button" data-cmd="italic" title="Italic"><i>I</i></button><button type="button" data-cmd="underline" title="Underline"><u>U</u></button>
+      <button type="button" data-cmd="formatBlock" data-arg="<h2>" title="Big heading">H2</button><button type="button" data-cmd="formatBlock" data-arg="<h3>" title="Small heading">H3</button><button type="button" data-cmd="formatBlock" data-arg="<p>" title="Normal text">P</button>
+      <button type="button" data-cmd="insertUnorderedList" title="Bullet list">• List</button><button type="button" data-cmd="insertOrderedList" title="Numbered list">1. List</button>
+      <button type="button" data-cmd="formatBlock" data-arg="<blockquote>" title="Quote">“ ”</button><button type="button" data-cmd="link" title="Add link">Link</button><button type="button" data-cmd="unlink" title="Remove link">Unlink</button>
+      <button type="button" data-cmd="removeFormat" title="Clear formatting">Clear</button><button type="button" data-cmd="undo" title="Undo">↶</button><button type="button" data-cmd="redo" title="Redo">↷</button>
+    </div>
+    <div class="rt-area" id="{{ id }}" role="textbox" aria-multiline="true" aria-labelledby="{{ id }}_label" contenteditable="true" data-placeholder="Write here...">{{ (v or '')|cleanhtml }}</div>
+    <textarea id="{{ id }}_input" name="{{ f.name }}" aria-label="{{ f.label }}" hidden>{{ v or '' }}</textarea>
+  </div>
+{% else %}
+  <label class="form-label" for="{{ id }}">{{ f.label }}{% if f.required %} <span class="text-danger">*</span>{% endif %}</label>
+  {% if f.kind in ('text', 'phone', 'email', 'url', 'ga') %}
+    <input class="form-control" id="{{ id }}" name="{{ f.name }}" value="{{ v or '' }}" maxlength="{{ f.max or 200 }}" {{ 'required' if f.required }}>
+  {% elif f.kind == 'slug' %}
+    <input class="form-control" id="{{ id }}" name="{{ f.name }}" value="{{ v or '' }}" maxlength="60" placeholder="made from the title if empty" pattern="[a-z0-9\-]*">
+  {% elif f.kind in ('textarea', 'map') %}
+    <textarea class="form-control" id="{{ id }}" name="{{ f.name }}" rows="{{ 3 if f.kind == 'textarea' else 2 }}" maxlength="{{ (f.max or 2000) * (4 if f.kind == 'map' else 1) }}" {{ 'required' if f.required }}>{{ v or '' }}</textarea>
+  {% elif f.kind == 'lines' %}
+    <textarea class="form-control" id="{{ id }}" name="{{ f.name }}" rows="5">{{ v or '' }}</textarea>
+  {% elif f.kind == 'int' %}
+    <input class="form-control" type="number" id="{{ id }}" name="{{ f.name }}" value="{{ v if v is not none else '' }}" {% if f.min is not none %}min="{{ f.min }}"{% endif %} {% if f.maxn is not none %}max="{{ f.maxn }}"{% endif %} style="max-width:10rem">
+  {% elif f.kind == 'date' %}
+    <input class="form-control" type="date" id="{{ id }}" name="{{ f.name }}" value="{{ v.isoformat() if v and v.isoformat is defined else (v or '') }}" style="max-width:14rem" {{ 'required' if f.required }}>
+  {% elif f.kind == 'color' %}
+    <input class="form-control form-control-color" type="color" id="{{ id }}" name="{{ f.name }}" value="{{ v or '#0e7c7b' }}">
+  {% elif f.kind == 'select' %}
+    <select class="form-select" id="{{ id }}" name="{{ f.name }}" style="max-width:20rem">{% for k, label in f.choices %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ label }}</option>{% endfor %}</select>
+  {% elif f.kind == 'image' %}
+    {% if v %}<div class="mb-2"><img class="cms-thumb" src="{{ img(v) }}" alt="" loading="lazy">
+      <div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="rm_{{ f.name }}" name="remove_{{ f.name }}" value="1"><label class="form-check-label" for="rm_{{ f.name }}">Remove this picture</label></div></div>{% endif %}
+    <input class="form-control" type="file" id="{{ id }}" name="{{ f.name }}" accept=".png,.jpg,.jpeg,.webp">
+  {% endif %}
+{% endif %}
+{% if f.help %}<div class="form-text">{{ f.help }}</div>{% endif %}
+</div>
+{% endmacro %}

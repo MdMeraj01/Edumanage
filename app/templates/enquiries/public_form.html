@@ -1,0 +1,8 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = 'Admission enquiry' %}
+{% set meta_description = 'Send an admission enquiry to ' ~ site.name ~ '. We will call you back.' %}
+{% block content %}
+{{ m.page_head('Admission enquiry', 'Enquiry', 'Tell us a little and we will call you back.') }}
+<section class="section"><div class="container" style="max-width:720px"><div class="panel">{% include "site/_enquiry_form.html" %}</div></div></section>
+{% endblock %}

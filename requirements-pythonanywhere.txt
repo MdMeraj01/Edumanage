@@ -1,0 +1,18 @@
+# Lightweight runtime dependencies for PythonAnywhere (excludes unused WeasyPrint/pandas bloat to fit free 512MB quota)
+Flask
+Flask-SQLAlchemy
+Flask-Migrate
+Flask-Login
+Flask-WTF
+Flask-Mail
+Flask-Limiter
+PyMySQL
+cryptography
+python-dotenv
+email-validator
+Pillow
+openpyxl
+qrcode
+reportlab
+pywebpush>=2.0.0
+requests

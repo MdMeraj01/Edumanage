@@ -1,0 +1,17 @@
+{% extends "base/admin_base.html" %}
+{% from "cms/_widget.html" import widget %}
+{% block page_title %}Website settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Website settings</h1></div><a class="btn btn-outline-secondary" href="{{ url_for('cms.index') }}">Back</a></div>
+<ul class="nav nav-pills mb-3 flex-wrap">{% for gkey, glabel, items in groups %}<li class="nav-item"><a class="nav-link" href="#{{ gkey }}">{{ glabel }}</a></li>{% endfor %}</ul>
+<form method="post" enctype="multipart/form-data" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for gkey, glabel, items in groups %}
+  <div class="panel-card mb-3" id="{{ gkey }}"><h2>{{ glabel }}</h2>
+    {% for f in items %}{{ widget(f, values.get(f.name)) }}{% endfor %}
+  </div>
+  {% endfor %}
+  <button class="btn btn-em">Save settings</button> <a class="btn btn-outline-secondary" href="/" target="_blank" rel="noopener">View website</a>
+</form>
+<script src="{{ url_for('static', filename='js/richtext.js', v='2') }}"></script>
+{% endblock %}

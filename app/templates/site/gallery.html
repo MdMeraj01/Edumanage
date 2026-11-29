@@ -1,0 +1,13 @@
+{% extends "site/base.html" %}
+{% import "site/_macros.html" as m with context %}
+{% set meta_title = 'Gallery' %}
+{% set meta_description = 'Photos from ' ~ site.name ~ ': classes, events and celebrations.' %}
+{% block content %}
+{{ m.page_head('Gallery', 'Gallery') }}
+<section class="section"><div class="container">
+  {% if albums %}<div class="grid">{% for a in albums %}
+    <a class="card rv" href="/gallery/{{ a.slug }}"><div class="thumb"><img src="{{ img(a.cover_file) }}" alt="" loading="lazy" width="640" height="400"></div>
+      <div class="body"><h3>{{ a.title }}</h3><p>{{ a.description or '' }}</p><div class="meta" style="margin-top:auto">{{ a.photos|length }} photos{% if a.event_date %} · {{ a.event_date.strftime('%d %b %Y') }}{% endif %}</div></div></a>{% endfor %}</div>
+  {% else %}{{ m.empty('Photos will be added here soon.') }}{% endif %}
+</div></section>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base/admin_base.html" %}
+{% import "components/macros.html" as m %}
+{% block page_title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Notifications <a class="btn btn-sm btn-link text-muted" href="{{ url_for('notifications.settings') }}"><i class="bi bi-gear"></i> Settings</a></h1>
+  <div class="d-flex flex-wrap gap-2 stack-sm">
+    <div class="btn-group" role="group" aria-label="Show">
+      <a class="btn btn-sm {{ 'btn-outline-secondary' if unread_only else 'btn-em' }}" href="{{ url_for('notifications.index') }}">All</a>
+      <a class="btn btn-sm {{ 'btn-em' if unread_only else 'btn-outline-secondary' }}" href="{{ url_for('notifications.index', show='unread') }}">Unread</a></div>
+    {% if unread_notifications %}<form method="post" action="{{ url_for('notifications.read_all') }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Mark all as read</button></form>{% endif %}</div></div>
+{% for n in page.items %}
+<a class="panel-card d-block text-decoration-none text-reset mb-2 {{ '' if n.is_read else 'border-start border-4 border-primary' }}" href="{{ url_for('notifications.go', notification_id=n.id) }}">
+  <div class="d-flex justify-content-between gap-2">
+    <div class="d-flex gap-2 min-w-0"><i class="bi {{ {'fee': 'bi-cash-coin', 'attendance': 'bi-clipboard-check', 'homework': 'bi-journal-text', 'result': 'bi-trophy', 'exam': 'bi-pencil-square', 'notice': 'bi-megaphone', 'message': 'bi-chat-dots', 'leave': 'bi-calendar-x', 'salary': 'bi-wallet2', 'enquiry': 'bi-telephone-inbound', 'certificate': 'bi-award', 'idcard': 'bi-person-badge', 'batch': 'bi-people', 'timetable': 'bi-calendar-week', 'material': 'bi-folder2-open', 'document': 'bi-folder2', 'security': 'bi-shield-lock', 'birthday': 'bi-gift'}.get(n.kind, 'bi-bell') }} fs-5 text-muted"></i><div class="min-w-0"><div class="{{ '' if n.is_read else 'fw-bold' }}">{{ n.title }}</div>
+      {% if n.body %}<div class="small text-muted" style="white-space:pre-wrap">{{ n.body }}</div>{% endif %}</div></div>
+    <div class="small text-muted text-nowrap">{{ n.created_at|localtime('%d %b, %I:%M %p') }}</div>
+  </div>
+</a>
+{% else %}{{ m.empty_state("Nothing here", "You have no notifications." if not unread_only else "You have read everything.", None, None) }}{% endfor %}
+{{ m.pager(page, 'notifications.index', args) if page.pages > 1 }}
+{% endblock %}

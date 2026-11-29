@@ -1,0 +1,43 @@
+{% extends "base/admin_base.html" %}
+{% block page_title %}Notification settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Notification settings</h1><div class="text-muted small mt-1">Get updates on this phone or computer the moment they happen.</div></div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('notifications.index') }}">Back</a></div>
+
+<div class="panel-card mb-3">
+  <h2>This device</h2>
+  {% if not push_ready %}
+    <div class="alert alert-warning mb-0">Push notifications are not switched on for this server yet.
+      {% if not lib_ok %}The administrator needs to run <code>python -m pip install -r requirements.txt</code>, then restart the app.{% endif %}
+      You still see everything in the bell.</div>
+  {% else %}
+    <p class="mb-3" data-push-state-text>Checking…</p>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-em" data-push-enable hidden><i class="bi bi-bell"></i> Turn on notifications</button>
+      <button type="button" class="btn btn-outline-secondary" data-push-test hidden><i class="bi bi-send"></i> Send a test</button>
+      <button type="button" class="btn btn-outline-danger" data-push-disable hidden>Turn off on this device</button>
+    </div>
+  {% endif %}
+  <div class="small text-muted mt-3">The number on the app icon shows how many unread notifications you have. It needs notifications to be allowed.</div>
+</div>
+
+<div class="panel-card mb-3">
+  <h2>Install the app</h2>
+  <p class="text-muted" data-installed-note hidden>You are using the installed app.</p>
+  <button type="button" class="btn btn-em mb-2" data-install-app hidden><i class="bi bi-download"></i> Install app</button>
+  <div class="small">
+    <p class="mb-1"><strong>Android (Chrome):</strong> tap the <strong>Install</strong> button above, or the menu <strong>⋮</strong> → <strong>Install app</strong>.</p>
+    <div data-ios-help hidden><p class="mb-1"><strong>iPhone / iPad (Safari):</strong> tap <strong>Share</strong> <i class="bi bi-box-arrow-up"></i> → <strong>Add to Home Screen</strong> → <strong>Add</strong>. Then open the app from your Home Screen and turn notifications on here. Needs iOS 16.4 or newer.</p></div>
+    <p class="mb-0 text-muted">Computer (Chrome / Edge): click the install icon at the right end of the address bar.</p>
+  </div>
+</div>
+
+<div class="panel-card">
+  <h2>Your devices</h2>
+  {% for d in devices %}
+  <div class="doc-row"><div class="name"><strong>{{ d.device or 'Device' }}</strong><div class="small text-muted">Added {{ d.created_at|localtime('%d %b %Y') }}{% if d.last_used_at %} · last notification {{ d.last_used_at|localtime('%d %b, %I:%M %p') }}{% endif %}</div></div>
+    <form method="post" action="{{ url_for('push.delete_device', sub_id=d.id) }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline-danger" data-confirm="This device will stop getting notifications until you turn them on again there." data-title="Remove device?" data-ok-label="Remove">Remove</button></form></div>
+  {% else %}<p class="text-muted mb-0">No device is receiving notifications yet.</p>{% endfor %}
+</div>
+{% endblock %}

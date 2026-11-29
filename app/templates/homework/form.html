@@ -1,0 +1,65 @@
+{% extends "base/admin_base.html" %}
+{% import "components/ai.html" as aim %}
+{% block page_title %}{{ 'Edit homework' if hw else 'Give homework' }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ 'Edit homework' if hw else 'Give homework' }}</h1></div>
+{% if not hw and not batches %}
+<div class="panel-card"><p class="text-muted mb-0">You have no active batch to give homework to.</p></div>
+{% else %}
+<form method="post" enctype="multipart/form-data" class="panel-card" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-3">
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="batch_id">Batch</label>
+      {% if hw %}<input class="form-control" id="batch_id" value="{{ hw.batch.name }}" disabled>
+      {% else %}<select class="form-select" id="batch_id" name="batch_id" required><option value="">Choose a batch</option>
+        {% for b in batches %}<option value="{{ b.id }}" {{ 'selected' if chosen == b.id }}>{{ b.name }}{% if current_user.is_owner %} · {{ b.branch.name }}{% endif %}</option>{% endfor %}</select>{% endif %}
+    </div>
+    <div class="col-12 col-md-6"><label class="form-label" for="due_date">Last date</label>
+      <input class="form-control" type="date" id="due_date" name="due_date" required
+             value="{{ form.get('due_date') or (hw.due_date.isoformat() if hw else '') }}" min="{{ (hw.assigned_on if hw else today).isoformat() }}"></div>
+    {% if ai_enabled %}
+    <div class="col-12"><div class="ai-box" id="ai-box">
+      <h3><i class="bi bi-stars"></i> Draft with AI</h3>
+      <div class="row g-2">
+        <div class="col-12 col-md-6"><input class="form-control" id="ai-topic" maxlength="300" aria-label="Chapter or topic" placeholder="Chapter / topic, e.g. Quadratic equations, factorisation method"></div>
+        <div class="col-6 col-md-2"><select class="form-select" id="ai-count" aria-label="How many questions"><option value="5">5 questions</option><option value="8" selected>8 questions</option><option value="10">10 questions</option><option value="15">15 questions</option></select></div>
+        <div class="col-6 col-md-2">{{ aim.language_select('ai-language') }}</div>
+        <div class="col-12 col-md-auto"><button type="button" class="btn btn-outline-secondary" id="ai-go" data-ai-url="{{ url_for('ai.homework') }}"><i class="bi bi-magic"></i> Write homework</button></div>
+      </div>
+      <div id="ai-msg" class="mt-2"></div>
+      <div class="form-text">The AI fills Title and Details with practice questions (no answers). Check every question before you give the homework.</div>
+    </div></div>
+    {% endif %}
+    <div class="col-12"><label class="form-label" for="title">Title</label>
+      <input class="form-control" id="title" name="title" maxlength="150" required value="{{ form.get('title') or (hw.title if hw else '') }}" placeholder="e.g. Chapter 3 exercise 3.2, questions 1 to 10"></div>
+    <div class="col-12"><label class="form-label" for="description">Details (optional)</label>
+      <textarea class="form-control" id="description" name="description" rows="4" maxlength="5000">{{ form.get('description') or (hw.description if hw and hw.description else '') }}</textarea></div>
+    <div class="col-12"><label class="form-label" for="attachment">File (optional)</label>
+      <input class="form-control" type="file" id="attachment" name="attachment" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt">
+      <div class="form-text">PDF, image, Word, PowerPoint, Excel or text. Up to 10 MB.</div>
+      {% if hw and hw.attachment %}<div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="rm" name="remove_attachment" value="1"><label class="form-check-label" for="rm">Remove the current file ({{ hw.attachment_name }})</label></div>{% endif %}</div>
+  </div>
+  <div class="d-flex gap-2 mt-4 stack-sm"><button class="btn btn-em">{{ 'Save changes' if hw else 'Give homework' }}</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('homework.detail', hw_id=hw.id) if hw else url_for('homework.index') }}">Cancel</a></div>
+</form>
+{% endif %}
+{% endblock %}
+{% block page_scripts %}{% if ai_enabled %}<script>
+  (function () {
+    var go = document.getElementById('ai-go');
+    if (!go || !window.EduAI) { return; }
+    var $ = function (id) { return document.getElementById(id); };
+    function run() {
+      var batch = $('batch_id'), bid = batch && /^\d+$/.test(batch.value) ? parseInt(batch.value, 10) : null;
+      EduAI.busy(go, true); EduAI.say($('ai-msg'), '');
+      EduAI.post(go.dataset.aiUrl, { topic: $('ai-topic').value, batch_id: bid, count: parseInt($('ai-count').value, 10),
+                                                         language: $('ai-language').value }).then(function (r) {
+        if (r.title && !$('title').value.trim()) { EduAI.fill($('title'), r.title); }
+        EduAI.fill($('description'), r.description);
+      }).catch(function (e) { EduAI.say($('ai-msg'), e.message); }).then(function () { EduAI.busy(go, false); });
+    }
+    go.addEventListener('click', run);
+    $('ai-topic').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+  })();
+</script>{% endif %}{% endblock %}

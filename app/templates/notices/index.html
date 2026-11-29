@@ -1,0 +1,21 @@
+{% extends "base/admin_base.html" %}
+{% import "components/macros.html" as m %}
+{% block page_title %}Notices{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Notices</h1>
+  {% if can_post %}<a class="btn btn-em" href="{{ url_for('notices.new') }}"><i class="bi bi-plus-lg"></i> New notice</a>{% endif %}</div>
+{% for n in page.items %}
+<div class="panel-card mb-2">
+  <div class="d-flex justify-content-between align-items-start gap-2">
+    <div class="min-w-0">
+      <a class="fw-bold text-decoration-none" href="{{ url_for('notices.detail', notice_id=n.id) }}">{% if n.pinned %}<i class="bi bi-pin-angle-fill text-warning"></i> {% endif %}{{ n.title }}</a>
+      <div class="small text-muted">{{ n.created_at|localtime('%d %b %Y') }} · {{ n.audience_label }}{% if n.batch %} · {{ n.batch.name }}{% endif %} · {{ n.branch.name if n.branch else 'All branches' }}{% if n.expires_on and n.expires_on < today %} · <span class="badge text-bg-secondary">Expired</span>{% endif %}</div>
+      <div class="mt-1" style="white-space:pre-wrap">{{ n.body|truncate(240) }}</div>
+    </div>
+    {% if n.attachment %}<i class="bi bi-paperclip" title="Has a file"></i>{% endif %}
+  </div>
+  <a class="btn btn-sm btn-outline-secondary mt-2" href="{{ url_for('notices.detail', notice_id=n.id) }}">Read</a>
+</div>
+{% else %}{{ m.empty_state("No notices", "Notices from the institute will appear here.", url_for('notices.new') if can_post else None, "New notice") }}{% endfor %}
+{{ m.pager(page, 'notices.index', args) if page.pages > 1 }}
+{% endblock %}

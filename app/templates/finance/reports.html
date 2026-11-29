@@ -1,0 +1,78 @@
+{% extends "base/admin_base.html" %}
+{% import "components/macros.html" as m %}
+{% block page_title %}Financial report{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Financial report</h1><a class="btn btn-outline-secondary" href="{{ url_for('finance.reports_xlsx', **request.args) }}"><i class="bi bi-file-earmark-excel"></i> Excel</a></div>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-6 col-md-3"><input class="form-control" type="date" name="from" value="{{ start.isoformat() }}" aria-label="From"></div>
+  <div class="col-6 col-md-3"><input class="form-control" type="date" name="to" value="{{ end.isoformat() }}" aria-label="To"></div>
+  {% if branches %}<div class="col-12 col-md-3"><select class="form-select" name="branch" aria-label="Branch"><option value="">All branches</option>{% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if branch_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></div>{% endif %}
+  <div class="col-12 col-md-auto"><button class="btn btn-outline-secondary w-100">Show</button></div>
+</form>
+{% if ai_enabled %}
+<div class="ai-box mb-3" id="ai-box">
+  <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+    <h3 class="mb-0"><i class="bi bi-stars"></i> Explain this report</h3>
+    <button type="button" class="btn btn-outline-secondary" id="ai-go" data-ai-url="{{ url_for('ai.finance') }}"><i class="bi bi-magic"></i> Explain in simple words</button>
+  </div>
+  <div id="ai-msg" class="mt-2"></div>
+  <div id="ai-result" hidden class="mt-2">
+    <div class="fw-semibold mb-2" id="ai-headline"></div>
+    <ul class="mb-2" id="ai-points"></ul>
+    <div id="ai-watch-box" hidden><div class="small text-muted">Worth checking</div><ul class="mb-0" id="ai-watch"></ul></div>
+  </div>
+  <div class="form-text mt-2">Only the totals shown on this page (no names) go to the AI. It can misread numbers, so please verify before you decide anything.</div>
+</div>
+{% endif %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value money fs-3">{{ s.income|inr }}</div><div class="stat-label">Fees received</div></div></div>
+  <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value money fs-3">{{ s.expenses|inr }}</div><div class="stat-label">Expenses</div></div></div>
+  <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value money fs-3">{{ s.salary|inr }}</div><div class="stat-label">Salaries paid</div></div></div>
+  <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value money fs-3 {{ 'text-danger' if s.profit < 0 else 'text-success' }}">{{ s.profit|inr }}</div><div class="stat-label">{{ 'Loss' if s.profit < 0 else 'Profit' }}</div></div></div>
+</div>
+<div class="panel-card mb-3"><h2>Last 6 months</h2><div style="position:relative;height:260px"><canvas id="trend" data-chart="{{ chart|tojson|forceescape }}" aria-label="Income and spending for the last six months" role="img"></canvas></div></div>
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-6"><div class="panel-card h-100"><h2>Fees received, by mode</h2>
+    {% for label, v in s.by_mode %}<div class="doc-row"><div>{{ label }}</div><div class="money fw-bold">{{ v|inr }}</div></div>{% else %}<p class="text-muted mb-0">Nothing received.</p>{% endfor %}</div></div>
+  <div class="col-12 col-lg-6"><div class="panel-card h-100"><h2>Spending, by category</h2>
+    {% for n, v in s.by_category %}<div class="doc-row"><div>{{ n }}</div><div class="money fw-bold">{{ v|inr }}</div></div>{% endfor %}
+    <div class="doc-row"><div>Salaries paid</div><div class="money fw-bold">{{ s.salary|inr }}</div></div></div></div>
+</div>
+{% if compare %}
+<h2 class="h5 fw-bold mb-3">Branch-wise</h2>
+<table class="table table-cards align-middle">
+  <thead><tr><th>Branch</th><th class="text-end">Fees received</th><th class="text-end">Expenses</th><th class="text-end">Salaries</th><th class="text-end">Profit</th></tr></thead>
+  <tbody>{% for r in compare %}<tr><td data-label="Branch"><strong>{{ r.branch.name }}</strong></td><td data-label="Fees received" class="text-end money">{{ r.income|inr }}</td><td data-label="Expenses" class="text-end money">{{ r.expenses|inr }}</td><td data-label="Salaries" class="text-end money">{{ r.salary|inr }}</td><td data-label="Profit" class="text-end money fw-bold {{ 'text-danger' if r.profit < 0 }}">{{ r.profit|inr }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+<p class="text-muted small">Counted on the day money was received or paid. Cancelled payments and expenses are left out; refunds are subtracted.</p>
+{% endblock %}
+{% block page_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  var trendEl = document.getElementById("trend");
+  var d = trendEl && trendEl.dataset.chart ? JSON.parse(trendEl.dataset.chart) : { labels: [], income: [], out: [] };
+  new Chart(trendEl, { type: "bar",
+    data: { labels: d.labels, datasets: [
+      { label: "Fees received", data: d.income, backgroundColor: "#0e7c7b" },
+      { label: "Spent (expenses + salary)", data: d.out, backgroundColor: "#c2410c" } ] },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } });
+</script>
+{% if ai_enabled %}<script>
+  (function () {
+    var go = document.getElementById('ai-go');
+    if (!go || !window.EduAI) { return; }
+    var $ = function (id) { return document.getElementById(id); };
+    function list(id, items) { var ul = $(id); ul.innerHTML = ''; (items || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }); }
+    go.addEventListener('click', function () {
+      var f = document.querySelector('form[method=get]');
+      var val = function (n) { var e = f && f.elements[n]; return e ? e.value : ''; };
+      EduAI.busy(go, true); EduAI.say($('ai-msg'), '');
+      EduAI.post(go.dataset.aiUrl, { from: val('from'), to: val('to'), branch: val('branch') }).then(function (r) {
+        $('ai-headline').textContent = r.headline; list('ai-points', r.points); list('ai-watch', r.watch);
+        $('ai-watch-box').hidden = !(r.watch && r.watch.length); $('ai-result').hidden = false;
+      }).catch(function (e) { EduAI.say($('ai-msg'), e.message); }).then(function () { EduAI.busy(go, false); });
+    });
+  })();
+</script>{% endif %}
+{% endblock %}

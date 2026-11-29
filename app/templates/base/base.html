@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if csrf_token is defined %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endif %}
+  <title>{% block title %}{{ institute_name }}{% endblock %}</title>
+  {% block social_meta %}
+  {%- set share_title = institute_name ~ ' · Campus & Management Portal' -%}
+  {%- set share_desc = 'Sign in to ' ~ institute_name ~ ' — Admissions, attendance, fees, homework, results, reviews & notifications in one place.' -%}
+  <meta name="description" content="{{ share_desc }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ institute_name }}">
+  <meta property="og:title" content="{{ share_title }}">
+  <meta property="og:description" content="{{ share_desc }}">
+  <meta property="og:url" content="{{ abs_url(request.path) }}">
+  <meta property="og:image" content="{{ abs_url(url_for('pwa.share_card')) }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ share_title }}">
+  <meta name="twitter:description" content="{{ share_desc }}">
+  <meta name="twitter:image" content="{{ abs_url(url_for('pwa.share_card')) }}">
+  {% endblock %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/variables.css', v='2') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/main.css', v='3') }}" rel="stylesheet">
+  {% include "components/pwa_head.html" %}
+  {% block head %}{% endblock %}
+</head>
+<body {% block body_attrs %}{% endblock %}>
+  {% block body %}{% endblock %}
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script defer src="{{ url_for('static', filename='js/pwa.js', v='4') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,72 @@
+{% extends "base/admin_base.html" %}
+{% import "components/ai.html" as aim %}
+{% set ai_kind = {'pages': 'page', 'news': 'news', 'courses': 'course', 'faqs': 'faq'}.get(key) %}
+{% from "cms/_widget.html" import widget %}
+{% block page_title %}{{ ent.label }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ ('Edit ' if obj else 'Add ') ~ ent.label|lower }}</h1><a class="btn btn-outline-secondary" href="{{ url_for('cms.list_', key=key) }}">Back</a></div>
+{% if ai_enabled and ai_kind and current_user.is_owner %}
+<div class="ai-box mb-3" id="ai-box">
+  <h3><i class="bi bi-stars"></i> Write with AI</h3>
+  <div class="row g-2">
+    <div class="col-12"><input class="form-control" id="ai-topic" maxlength="800" aria-label="What should it say?"
+      placeholder="What should it say? Give the real facts, e.g. NEET batch starts 10 Jan, 7 am to 9 am, limited seats, demo class on Sunday"></div>
+    <div class="col-6 col-md-3">{{ aim.language_select('ai-language') }}</div>
+    <div class="col-6 col-md-3">{{ aim.tone_select('ai-tone') }}</div>
+    <div class="col-12 col-md-auto"><button type="button" class="btn btn-outline-secondary" id="ai-go" data-ai-url="{{ url_for('ai.website') }}" data-ai-kind="{{ ai_kind }}"><i class="bi bi-magic"></i> Write the text</button></div>
+  </div>
+  <div id="ai-msg" class="mt-2"></div>
+  <div class="form-text">The AI fills the title and text below. It must not invent results, fees or dates, so give it the facts and read the draft carefully before you save. Nothing goes live until you save and tick "Show on the website".</div>
+</div>
+{% endif %}
+<form method="post" enctype="multipart/form-data" class="panel-card mb-3" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for f in ent.fields %}{% if f.kind == 'image' %}{{ widget(f, obj[f.name] if obj else none) }}{% else %}{{ widget(f, values.get(f.name)) }}{% endif %}{% endfor %}
+  <div class="d-flex gap-2"><button class="btn btn-em">Save</button><a class="btn btn-outline-secondary" href="{{ url_for('cms.list_', key=key) }}">Cancel</a>
+    {% if obj and ent.path and obj.published %}<a class="btn btn-outline-secondary ms-auto" href="{{ ent.path(obj) }}" target="_blank" rel="noopener">View on website</a>{% endif %}</div>
+</form>
+
+{% if key == 'albums' and obj %}
+<div class="panel-card">
+  <h2>Photos ({{ obj.photos|length }})</h2>
+  <form method="post" action="{{ url_for('cms.photos', oid=obj.id) }}" enctype="multipart/form-data" class="mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="d-flex flex-wrap gap-2"><input class="form-control" style="max-width:26rem" type="file" name="photos" accept=".png,.jpg,.jpeg,.webp" multiple required><button class="btn btn-em">Upload</button></div>
+    <div class="form-text">Choose up to 30 pictures at once. PNG, JPG or WEBP, up to 6 MB each. Big pictures are shrunk automatically.</div>
+  </form>
+  <div class="row g-2">
+    {% for p in obj.photos %}
+    <div class="col-6 col-md-4 col-lg-3"><div class="cms-photo"><img src="{{ img(p.filename) }}" alt="" loading="lazy">
+      <div class="acts">
+        <form method="post" action="{{ url_for('cms.photo_caption', pid=p.id) }}" class="w-100 d-flex gap-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input class="form-control form-control-sm" name="caption" value="{{ p.caption or '' }}" placeholder="Caption" maxlength="150"><button class="btn btn-sm btn-outline-secondary">OK</button></form>
+        <form method="post" action="{{ url_for('cms.photo_cover', pid=p.id) }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary" {{ 'disabled' if obj.cover == p.filename }}>{{ 'Cover' if obj.cover == p.filename else 'Make cover' }}</button></form>
+        <form method="post" action="{{ url_for('cms.photo_delete', pid=p.id) }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" data-confirm="This photo will be deleted." data-title="Delete photo?" data-ok-label="Delete">Delete</button></form>
+      </div></div></div>
+    {% else %}<p class="text-muted">No photos yet. An album appears on the website once it has at least one photo.</p>{% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/richtext.js', v='2') }}"></script>
+{% if ai_enabled and ai_kind and current_user.is_owner %}<script>
+  (function () {
+    var go = document.getElementById('ai-go');
+    if (!go || !window.EduAI) { return; }
+    var $ = function (id) { return document.getElementById(id); };
+    var kind = go.dataset.aiKind;
+    function plain(html) { return new DOMParser().parseFromString(html, 'text/html').body.textContent.trim(); }
+    go.addEventListener('click', function () {
+      EduAI.busy(go, true); EduAI.say($('ai-msg'), '');
+      EduAI.post(go.dataset.aiUrl, { kind: kind, topic: $('ai-topic').value, language: $('ai-language').value,
+                                                        tone: $('ai-tone').value }).then(function (r) {
+        var area = document.querySelector('.rt-area');
+        var title = $('f_title') || $('f_question');
+        if (title && r.title) { title.value = r.title.slice(0, parseInt(title.getAttribute('maxlength') || '150', 10)); }
+        if (area) { area.innerHTML = r.html; }              /* r.html was cleaned by the server; it is cleaned again when saved */
+        else if ($('f_answer')) { $('f_answer').value = plain(r.html).slice(0, 1500); }
+      }).catch(function (e) { EduAI.say($('ai-msg'), e.message); }).then(function () { EduAI.busy(go, false); });
+    });
+  })();
+</script>{% endif %}
+{% endblock %}

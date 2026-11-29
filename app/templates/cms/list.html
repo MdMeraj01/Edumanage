@@ -1,0 +1,69 @@
+{% extends "base/admin_base.html" %}
+{% import "components/macros.html" as m %}
+{% block page_title %}{{ ent.plural }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ ent.plural }}</h1>
+    <div class="text-muted small mt-1">{{ ent.help }}</div>
+  </div>
+  <div class="d-flex gap-2 stack-sm"><a class="btn btn-outline-secondary" href="{{ url_for('cms.index') }}">Back</a>
+    <a class="btn btn-em" href="{{ url_for('cms.new', key=key) }}"><i class="bi bi-plus-lg"></i> Add {{ ent.label|lower
+      }}</a>
+  </div>
+</div>
+{% if key == 'testimonials' and counts %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn btn-sm {{ 'btn-em' if status == 'all' else 'btn-outline-secondary' }}"
+    href="{{ url_for('cms.list_', key=key) }}">All ({{ counts.all }})</a>
+  <a class="btn btn-sm {{ 'btn-em' if status == 'pending' else 'btn-outline-secondary' }}"
+    href="{{ url_for('cms.list_', key=key, status='pending') }}">Pending / Hidden ({{ counts.pending }})</a>
+  <a class="btn btn-sm {{ 'btn-em' if status == 'live' else 'btn-outline-secondary' }}"
+    href="{{ url_for('cms.list_', key=key, status='live') }}">Live ({{ counts.live }})</a>
+</div>
+{% endif %}
+{% if items %}
+<table class="table table-cards align-middle">
+  <thead>
+    <tr>{% for attr, label, kind in ent.list %}<th>{{ label }}</th>{% endfor %}<th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for o in items %}
+    <tr>
+      {% for attr, label, kind in ent.list %}<td data-label="{{ label }}" {% if loop.first %}class="person-td" {% endif
+        %}>
+        {% set v = o[attr] if o[attr] is defined else none %}
+        {% if kind == 'bool' %}{% if v %}<span class="badge text-bg-success">Yes</span>{% else %}<span
+          class="badge text-bg-secondary">No</span>{% endif %}
+        {% elif kind == 'review_status' %}{% if v %}<span class="badge text-bg-success">Live</span>{% else %}<span
+          class="badge text-bg-warning">Pending / Hidden</span>{% endif %}
+        {% elif kind == 'rating' %}<strong>{{ v }} / 5</strong> <i class="bi bi-star-fill text-warning"></i>
+        {% elif kind == 'date' %}{{ v.strftime('%d %b %Y') if v else '' }}
+        {% elif kind == 'image' %}{% if v %}<img class="cms-thumb" style="width:48px;height:48px" src="{{ img(v) }}"
+          alt="">{% endif %}
+        {% elif loop.first %}<strong>{{ v }}</strong>
+        {% else %}{{ v if v is not none else '' }}{% endif %}</td>{% endfor %}
+      <td class="actions text-end">
+        {% if ent.path and o.published %}<a class="btn btn-sm btn-outline-secondary" href="{{ ent.path(o) }}"
+          target="_blank" rel="noopener">View</a>{% endif %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('cms.edit', key=key, oid=o.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('cms.toggle', key=key, oid=o.id) }}" class="d-inline"><input
+            type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button
+            class="btn btn-sm {{ 'btn-em' if (key == 'testimonials' and not o.published) else 'btn-outline-secondary' }}">{{
+            'Approve' if (key == 'testimonials' and not o.published) else ('Hide' if o.published else 'Show')
+            }}</button></form>
+        <form method="post" action="{{ url_for('cms.delete', key=key, oid=o.id) }}" class="d-inline"><input
+            type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger"
+            data-confirm="This {{ ent.label|lower }} and its pictures will be deleted." data-title="Delete?"
+            data-ok-label="Delete">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ m.empty_state("Nothing here yet", ent.help, url_for('cms.new', key=key), 'Add ' ~ ent.label|lower) }}{%
+endif %}
+{% endblock %}
