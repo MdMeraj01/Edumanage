@@ -29,10 +29,10 @@
     </tbody>
     <tfoot><tr class="fw-bold"><td colspan="2">Total</td><td class="text-end">{{ fmt(row.max) }}</td><td></td><td class="text-end">{{ fmt(row.obtained) }}</td><td>{{ row.grade }}</td><td>{{ 'Pass' if row.passed else 'Fail' }}</td></tr></tfoot>
   </table></div>
-  <div class="row g-3 text-center">
-    <div class="col-4"><div class="stat-value">{{ row.percent }}%</div><div class="stat-label">Percentage</div></div>
-    <div class="col-4"><div class="stat-value">{{ row.rank }}</div><div class="stat-label">Rank</div></div>
-    <div class="col-4"><div class="stat-value">{{ 'PASS' if row.passed else 'FAIL' }}</div><div class="stat-label">Result</div></div>
+  <div class="row g-2 g-sm-3 text-center marksheet-stats">
+    <div class="col-6 col-sm-4"><div class="stat-value">{{ row.percent }}%</div><div class="stat-label">Percentage</div></div>
+    <div class="col-6 col-sm-4"><div class="stat-value">{{ row.rank }}</div><div class="stat-label">Rank</div></div>
+    <div class="col-12 col-sm-4"><div class="stat-value">{{ 'PASS' if row.passed else 'FAIL' }}</div><div class="stat-label">Result</div></div>
   </div>
 </div>
 {% if can_ai %}

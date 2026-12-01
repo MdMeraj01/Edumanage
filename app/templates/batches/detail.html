@@ -21,10 +21,10 @@
   {% endif %}
 </div>
 
-<div class="row g-3 mb-3">
-  <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value">{{ counts.total }}<span class="fs-6 text-muted"> / {{ batch.capacity }}</span></div><div class="stat-label">Students (seats {{ [batch.capacity - seats_used, 0]|max }} left)</div></div></div>
-  <div class="col-3 col-lg-2"><div class="panel-card h-100"><div class="stat-value">{{ counts.male }}</div><div class="stat-label">Male</div></div></div>
-  <div class="col-3 col-lg-2"><div class="panel-card h-100"><div class="stat-value">{{ counts.female }}</div><div class="stat-label">Female</div></div></div>
+<div class="row g-2 g-sm-3 mb-3">
+  <div class="col-12 col-sm-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value">{{ counts.total }}<span class="fs-6 text-muted"> / {{ batch.capacity }}</span></div><div class="stat-label">Students (seats {{ [batch.capacity - seats_used, 0]|max }} left)</div></div></div>
+  <div class="col-6 col-sm-3 col-lg-2"><div class="panel-card h-100"><div class="stat-value">{{ counts.male }}</div><div class="stat-label">Male</div></div></div>
+  <div class="col-6 col-sm-3 col-lg-2"><div class="panel-card h-100"><div class="stat-value">{{ counts.female }}</div><div class="stat-label">Female</div></div></div>
   <div class="col-12 col-lg-5"><div class="panel-card h-100">
     <dl class="kv">
       <dt>Course</dt><dd>{{ batch.course.name }} · {{ batch.subject.name }}</dd>

@@ -11,3 +11,4 @@ backups/*
 !generated/.gitkeep
 !backups/.gitkeep
 .pytest_cache/
+EduManage_Quotation.pdf

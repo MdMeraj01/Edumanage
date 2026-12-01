@@ -5,10 +5,10 @@
 <div class="page-head"><div><h1>{{ msg.subject }}</h1>
   <div class="text-muted small mt-1">{{ msg.created_at|localtime }} · {{ msg.author.full_name if msg.author else '' }} · {{ msg.branch.name }} · {{ msg.audience_label }}</div></div>
   <a class="btn btn-outline-secondary" href="{{ url_for('communication.index') }}">Back</a></div>
-<div class="row g-3 mb-3">
-  <div class="col-4"><div class="panel-card h-100"><div class="stat-value">{{ msg.recipient_count }}</div><div class="stat-label">People</div></div></div>
-  <div class="col-4"><div class="panel-card h-100"><div class="stat-value">{{ msg.in_app_count }}</div><div class="stat-label">Got it in the app</div></div></div>
-  <div class="col-4"><div class="panel-card h-100"><div class="stat-value">{% if msg.send_email %}{{ msg.email_sent }}{% else %}—{% endif %}</div><div class="stat-label">Emails sent{% if msg.email_failed %} ({{ msg.email_failed }} failed){% endif %}</div></div></div>
+<div class="row g-2 g-sm-3 mb-3">
+  <div class="col-6 col-sm-4"><div class="panel-card h-100"><div class="stat-value">{{ msg.recipient_count }}</div><div class="stat-label">People</div></div></div>
+  <div class="col-6 col-sm-4"><div class="panel-card h-100"><div class="stat-value">{{ msg.in_app_count }}</div><div class="stat-label">Got it in the app</div></div></div>
+  <div class="col-12 col-sm-4"><div class="panel-card h-100"><div class="stat-value">{% if msg.send_email %}{{ msg.email_sent }}{% else %}—{% endif %}</div><div class="stat-label">Emails sent{% if msg.email_failed %} ({{ msg.email_failed }} failed){% endif %}</div></div></div>
 </div>
 <div class="panel-card mb-3"><div class="small text-muted">Message</div><div style="white-space:pre-wrap">{{ msg.body }}</div></div>
 <div class="panel-card">
