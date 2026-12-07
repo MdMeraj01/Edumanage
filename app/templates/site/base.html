@@ -28,34 +28,95 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css', v='7') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css', v='8') }}">
   <style>:root { --primary: {{ site.primary }}; --primary-dark: {{ site.primary_dark }}; }</style>
-  <script>document.documentElement.classList.add('js');</script>
+  <script>
+    (function () {
+      var r = document.documentElement;
+      r.classList.add('js', 'has-sidebar');
+      try {
+        r.setAttribute('data-sidebar', localStorage.getItem('site-sidebar-state') === 'collapsed' ? 'collapsed' : 'expanded');
+      } catch (e) { r.setAttribute('data-sidebar', 'expanded'); }
+    })();
+  </script>
   {% if jsonld %}<script type="application/ld+json">{{ jsonld|tojson }}</script>{% endif %}
   {% if site.ga_id %}<script async src="https://www.googletagmanager.com/gtag/js?id={{ site.ga_id }}"></script>
   <script data-ga="{{ site.ga_id }}">window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',document.currentScript.dataset.ga);</script>{% endif %}
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  {% if site.s.announcement %}<div class="announce">{% if site.s.announcement_link %}<a href="{{ site.s.announcement_link }}" rel="noopener">{{ site.s.announcement }}</a>{% else %}{{ site.s.announcement }}{% endif %}</div>{% endif %}
-  <header class="site-header">
-    <div class="container nav">
-      <a class="brand" href="/" aria-label="{{ site.name }} home">
-        {% if site.logo %}<img src="{{ site.logo }}" alt="" width="42" height="42">{% else %}<span class="mark">{{ site.name[:1]|upper }}</span>{% endif %}
-        <span class="t">{{ site.name }}</span>
+
+  <!-- Mobile Top Bar (<= 900px) -->
+  <header class="mobile-bar" role="banner">
+    <div class="mb-left">
+      <button type="button" class="sb-icon-btn" id="mobile-open" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">{{ icon('menu', 22) }}</button>
+      <a class="sb-brand" href="/" aria-label="{{ site.name }} home">
+        {% if site.logo %}<img src="{{ site.logo }}" alt="" width="34" height="34">{% else %}<span class="sb-mark">{{ site.name[:1]|upper }}</span>{% endif %}
+        <span class="sb-title">{{ site.name }}</span>
       </a>
-      <nav class="menu" id="menu" aria-label="Main">
-        {% for label, path, key in site.menu %}<a href="{{ path }}" class="{{ 'on' if (path == '/' and request.path == '/') or (path != '/' and request.path.startswith(path)) }}">{{ label }}</a>{% endfor %}
-        {% for label, path, key in site.page_menu %}<a href="{{ path }}" class="{{ 'on' if request.path == path }}">{{ label }}</a>{% endfor %}
-      </nav>
-      <div class="nav-actions">
-        {% if dash_url() %}<a class="btn btn-sm btn-ghost" href="{{ dash_url() }}">{{ icon('user', 16) }} Dashboard</a>
-        {% else %}<a class="btn btn-sm btn-ghost" href="{{ url_for('auth.login') }}">{{ icon('user', 16) }} Login</a>{% endif %}
-        <a class="btn btn-sm" href="{{ url_for('enquire.public_form') }}">{{ site.s.cta_text }}</a>
-      </div>
-      <button class="burger" id="burger" aria-label="Menu" aria-controls="menu" aria-expanded="false">{{ icon('menu', 26) }}</button>
+    </div>
+    <div class="mb-right">
+      {% if dash_url() %}<a class="btn btn-sm btn-ghost d-none-xs" href="{{ dash_url() }}">Dashboard</a>
+      {% else %}<a class="btn btn-sm btn-ghost d-none-xs" href="{{ url_for('auth.login') }}">Login</a>{% endif %}
+      <a class="btn btn-sm" href="{{ url_for('enquire.public_form') }}">{{ site.s.cta_text }}</a>
     </div>
   </header>
+
+  <div class="sb-scrim" id="scrim" hidden></div>
+
+  <!-- Collapsible Vertical Left Navbar (Desktop) / Slide-out Drawer (Mobile) -->
+  {% set nav_icons = {'home': 'home', 'about': 'info', 'courses': 'book', 'faculty': 'users', 'achievers': 'award', 'results': 'award', 'testimonials': 'star', 'reviews': 'star', 'gallery': 'image', 'news': 'calendar', 'faqs': 'file', 'contact': 'phone'} %}
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <div class="sidebar-head">
+      <a class="sb-brand" href="/" aria-label="{{ site.name }} home">
+        <span class="sb-mark logo-mark">{{ site.name[:1]|upper }}</span>
+        <span class="logo-full sb-brand-full">
+          {% if site.logo %}<img src="{{ site.logo }}" alt="" width="34" height="34">{% else %}<span class="sb-mark">{{ site.name[:1]|upper }}</span>{% endif %}
+          <span class="sb-title">{{ site.name }}</span>
+        </span>
+      </a>
+      <button type="button" class="sb-icon-btn" id="sidebar-toggle" aria-label="Collapse sidebar" aria-controls="sidebar" aria-expanded="true">
+        <span class="when-expanded">{{ icon('chevrons-left', 19) }}</span>
+        <span class="when-collapsed">{{ icon('chevrons-right', 19) }}</span>
+        <span class="when-mobile">{{ icon('close', 20) }}</span>
+      </button>
+    </div>
+
+    <nav class="sb-nav" id="menu" aria-label="Main">
+      <ul>
+        {% for label, path, key in site.menu %}
+          {% set is_on = (path == '/' and request.path == '/') or (path != '/' and request.path.startswith(path)) %}
+          <li>
+            <a class="sb-link{{ ' on' if is_on else '' }}" href="{{ path }}" data-tip="{{ label }}"{% if is_on %} aria-current="page"{% endif %}>
+              {{ icon(nav_icons.get(key, 'file'), 19) }}<span class="sb-label">{{ label }}</span>
+            </a>
+          </li>
+        {% endfor %}
+        {% if site.page_menu %}
+          <li class="sb-sep" aria-hidden="true"></li>
+          {% for label, path, key in site.page_menu %}
+            {% set is_on = request.path == path %}
+            <li>
+              <a class="sb-link{{ ' on' if is_on else '' }}" href="{{ path }}" data-tip="{{ label }}"{% if is_on %} aria-current="page"{% endif %}>
+                {{ icon('file', 19) }}<span class="sb-label">{{ label }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        {% endif %}
+      </ul>
+    </nav>
+
+    <div class="sidebar-foot">
+      {% if dash_url() %}
+        <a class="sb-link" href="{{ dash_url() }}" data-tip="Dashboard">{{ icon('user', 19) }}<span class="sb-label">Dashboard</span></a>
+      {% else %}
+        <a class="sb-link" href="{{ url_for('auth.login') }}" data-tip="Login">{{ icon('log-in', 19) }}<span class="sb-label">Login</span></a>
+      {% endif %}
+      <a class="sb-link sb-cta" href="{{ url_for('enquire.public_form') }}" data-tip="{{ site.s.cta_text }}">{{ icon('arrow', 19) }}<span class="sb-label">{{ site.s.cta_text }}</span></a>
+    </div>
+  </aside>
+
+  {% if site.s.announcement %}<div class="announce">{% if site.s.announcement_link %}<a href="{{ site.s.announcement_link }}" rel="noopener">{{ site.s.announcement }}</a>{% else %}{{ site.s.announcement }}{% endif %}</div>{% endif %}
 
   <main id="main">{% block content %}{% endblock %}</main>
 
@@ -107,7 +168,7 @@
   </footer>
   {% if site.whatsapp_href %}<a class="float-wa" href="{{ site.whatsapp_href }}?text={{ ('Hello ' ~ site.name ~ ', I would like to know more.')|urlencode }}" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">{{ icon('whatsapp', 28) }}</a>{% endif %}
   {% if ai_enabled and request.endpoint != 'enquire.public_form' %}<script src="{{ url_for('static', filename='js/site_chat.js') }}" data-url="{{ url_for('ai.site_chat') }}" data-name="{{ site.name }}"></script>{% endif %}
-  <script defer src="{{ url_for('static', filename='js/site.js', v='3') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/site.js', v='4') }}"></script>
   <script defer src="{{ url_for('static', filename='js/pwa.js', v='2') }}"></script>
 </body>
 </html>

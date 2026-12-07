@@ -1,13 +1,50 @@
-/* Public website: mobile menu, picture viewer, small fade-in. */
+/* Public website: collapsible vertical sidebar + mobile drawer, picture viewer, small fade-in. */
 (function () {
   "use strict";
-  var burger = document.getElementById("burger");
-  var menu = document.getElementById("menu");
-  if (burger && menu) {
-    burger.addEventListener("click", function () {
-      var open = menu.classList.toggle("open");
-      burger.setAttribute("aria-expanded", open ? "true" : "false");
+  var root = document.documentElement;
+  var sidebar = document.getElementById("sidebar");
+  var toggle = document.getElementById("sidebar-toggle");
+  var openBtn = document.getElementById("mobile-open");
+  var scrim = document.getElementById("scrim");
+  var mq = window.matchMedia ? window.matchMedia("(max-width: 900px)") : null;
+
+  function setDesktop(state) {
+    root.setAttribute("data-sidebar", state);
+    try { localStorage.setItem("site-sidebar-state", state); } catch (e) {}
+    if (toggle) {
+      var expanded = state === "expanded";
+      toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+      toggle.setAttribute("aria-label", expanded ? "Collapse sidebar" : "Expand sidebar");
+    }
+  }
+
+  function setDrawer(open) {
+    if (open) { root.setAttribute("data-drawer", ""); } else { root.removeAttribute("data-drawer"); }
+    if (scrim) { scrim.hidden = !open; }
+    if (openBtn) { openBtn.setAttribute("aria-expanded", open ? "true" : "false"); }
+    if (open && toggle) { toggle.focus(); }
+    else if (!open && mq && mq.matches && openBtn) { openBtn.focus(); }
+  }
+
+  if (sidebar && toggle) {
+    setDesktop(root.getAttribute("data-sidebar") === "collapsed" ? "collapsed" : "expanded");
+    toggle.addEventListener("click", function () {
+      if (mq && mq.matches) { setDrawer(false); return; }
+      setDesktop(root.getAttribute("data-sidebar") === "collapsed" ? "expanded" : "collapsed");
     });
+    if (openBtn) { openBtn.addEventListener("click", function () { setDrawer(true); }); }
+    if (scrim) { scrim.addEventListener("click", function () { setDrawer(false); }); }
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && root.hasAttribute("data-drawer")) { setDrawer(false); }
+    });
+    sidebar.addEventListener("click", function (e) {
+      if (mq && mq.matches && e.target.closest && e.target.closest("a")) { setDrawer(false); }
+    });
+    if (mq) {
+      var onChange = function () { root.removeAttribute("data-drawer"); if (scrim) { scrim.hidden = true; } };
+      if (mq.addEventListener) { mq.addEventListener("change", onChange); }
+      else if (mq.addListener) { mq.addListener(onChange); }
+    }
   }
 
   // picture viewer for gallery photos: <a data-lightbox href="big.jpg" data-caption="...">
