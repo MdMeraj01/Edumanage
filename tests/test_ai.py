@@ -6,7 +6,7 @@ from extensions import db
 from app.models import Enquiry
 from app.services import ai_service
 from conftest import make_user, login, add_branch
-from test_batches import admin, main_branch, mk_student, mk_teacher
+from test_batches import admin, main_branch, mk_student, mk_teacher, mk_batch
 from test_homework import user_client
 from test_exams import world, exam_with_papers, submit_all
 
@@ -397,3 +397,235 @@ def test_finance_insights_send_totals_only(client, fake_gemini):
     r = client.post("/ai/finance", json={})
     assert r.status_code == 200 and r.get_json()["points"] == ["a", "b"]
     assert "Fees received" in fake_gemini["calls"][0]["prompt"]
+
+
+# ------------------------------------------------------------------ concurrency, retries & caching
+def test_concurrent_requests_coalesce_and_respect_semaphore(app, monkeypatch):
+    import threading
+    import time
+
+    ai_service.reset_runtime_stats()
+    app.config["AI_MAX_CONCURRENT"] = 3
+    app.config["AI_QUEUE_TIMEOUT_SECONDS"] = 5
+    app.config["AI_RETRY_ATTEMPTS"] = 0
+
+    lock = threading.Lock()
+    upstream_calls = []
+
+    def fake_post(model, payload, timeout, key):
+        with lock:
+            upstream_calls.append(payload["contents"][-1]["parts"][0]["text"])
+        time.sleep(0.03)
+        return gemini_reply("ok:" + payload["contents"][-1]["parts"][0]["text"])
+
+    monkeypatch.setattr(ai_service, "_post", fake_post)
+
+    barrier = threading.Barrier(12)
+    results, errors = [], []
+
+    def worker(prompt):
+        try:
+            with app.app_context():
+                barrier.wait(timeout=3)
+                results.append(ai_service.generate(prompt))
+        except Exception as e:
+            errors.append(e)
+
+    # 4 identical prompts + 8 distinct prompts hit at the exact same instant
+    prompts = ["same-question"] * 4 + [f"q-{i}" for i in range(8)]
+    threads = [threading.Thread(target=worker, args=(p,)) for p in prompts]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+
+    stats = ai_service.get_runtime_stats()
+    assert errors == [] and len(results) == 12
+    assert stats["peak_concurrent"] <= 3
+    assert stats["coalesced_hits"] >= 1
+    assert stats["total_errors"] == 0
+    assert len(upstream_calls) <= 9
+
+
+def test_retry_backoff_recovers_after_transient_429(app, monkeypatch):
+    app.config["GEMINI_FALLBACK_MODEL"] = ""
+    app.config["AI_RETRY_ATTEMPTS"] = 2
+    app.config["AI_RETRY_BASE_DELAY"] = 0.0
+    calls = []
+
+    def fake_post(model, payload, timeout, key):
+        calls.append(model)
+        if len(calls) < 3:
+            return FakeResp(429, {})
+        return gemini_reply("recovered-429")
+
+    monkeypatch.setattr(ai_service, "_post", fake_post)
+    assert ai_service.generate("hi") == "recovered-429"
+    assert len(calls) == 3
+
+
+def test_ttl_cache_and_invalidation(app):
+    ai_service.invalidate_cache()
+    count = {"n": 0}
+
+    def loader():
+        count["n"] += 1
+        return {"v": count["n"]}
+
+    assert ai_service.cached_call("ns", ["k"], 60, loader) == {"v": 1}
+    assert ai_service.cached_call("ns", ["k"], 60, loader) == {"v": 1}
+    ai_service.invalidate_cache("ns")
+    assert ai_service.cached_call("ns", ["k"], 60, loader) == {"v": 2}
+
+
+# ------------------------------------------------------------------ Option A: enriched snapshots, languages, teacher remarks
+def test_enriched_snapshot_and_site_knowledge(client, app, fake_gemini):
+    from datetime import date, datetime, timedelta
+    from app.models import WebFaculty, Achiever, SitePost, LeaveRequest, LectureSession
+
+    main, other = main_branch(), add_branch("CITY1", "City Branch")
+    teacher = mk_teacher(main)
+    stu = mk_student(main, "Asha Kulkarni")
+    batch = mk_batch(main, teacher)
+    sess = LectureSession(branch_id=main.id, batch_id=batch.id, teacher_id=teacher.id,
+                          lecture_date=date.today(), start_at=datetime.utcnow(),
+                          end_at=datetime.utcnow() + timedelta(hours=1))
+    db.session.add(sess)
+    u = make_user("owner", "boss")
+    db.session.add(LeaveRequest(branch_id=main.id, kind="student", student_id=stu.id, requested_by=u.id,
+                                from_date=date.today(), to_date=date.today(), reason="Fever", status="pending"))
+    db.session.add(WebFaculty(name="Prof. Sharma", role_title="Physics HOD", published=True))
+    db.session.add(Achiever(name="Riya", headline="AIR 45 NEET", year="2026", published=True))
+    db.session.add(SitePost(slug="new-batch", title="Summer Crash Course", category="event", published=True))
+    db.session.commit()
+
+    owner_c = app.test_client()
+    login(owner_c, "boss")
+    fake_gemini["reply"] = "All good."
+    owner_c.post("/ai/assistant", json={"question": "Summary?"})
+    snap = snapshot_seen_by_ai(fake_gemini)
+    assert snap["today_attendance"]["lectures_scheduled"] == 1
+    assert snap["pending_leaves"]["student"] == 1
+    assert "collected_today" in snap["fees"]
+    assert len(snap["branch_breakdown"]) == 2
+    assert "Kulkarni" not in json.dumps(snap)
+
+    client.post("/ai/site-chat", json={"question": "Who teaches?"})
+    sys_txt = fake_gemini["calls"][-1]["system"]
+    assert "Prof. Sharma" in sys_txt and "AIR 45 NEET" in sys_txt and "Summer Crash Course" in sys_txt
+
+
+def test_finance_language_and_homework_answer_key(client, fake_gemini):
+    main = main_branch()
+    t = mk_teacher(main)
+    b = mk_batch(main, t)
+    admin(client)
+    fake_gemini["reply"] = {"headline": "Theek hai.", "points": ["Income acchi hai"], "watch": []}
+    r = client.post("/ai/finance", json={"language": "hinglish"})
+    assert r.status_code == 200 and "Hinglish" in fake_gemini["calls"][-1]["prompt"]
+
+    fake_gemini["reply"] = {"title": "Optics HW", "description": "1. Q1\n--- ANSWER KEY ---\n1. A1"}
+    tc = user_client(client, "teacher", "tea_hw", teacher=t)
+    r2 = tc.post("/ai/homework", json={"topic": "Optics", "batch_id": b.id, "include_answers": True})
+    assert r2.status_code == 200 and "ANSWER KEY" in fake_gemini["calls"][-1]["prompt"]
+
+
+def test_teacher_exam_remarks_own_batch_only(client, fake_gemini):
+    main, t1, batches, s1, _ = world(("Physics", "Chemistry"))
+    exam = exam_with_papers(client, batches)
+    submit_all(client, exam, {s1: ["90", "80"]})
+    # Link t1 only owns batches[0] (Physics); give Chemistry to t2
+    t2 = mk_teacher(main, "Other Teacher")
+    batches[1].teacher_id = t2.id
+    db.session.commit()
+
+    fake_gemini["reply"] = {"teacher_remark": "Nice.", "parent_summary": "Well done.", "focus_areas": ["Optics"]}
+    tc1 = user_client(client, "teacher", "tea_ex1", teacher=t1)
+    r1 = tc1.post(f"/ai/exam/{exam.id}/student/{s1.id}", json={"language": "en"})
+    assert r1.status_code == 200
+    prompt = fake_gemini["calls"][-1]["prompt"]
+    assert "Physics" in prompt and "Chemistry" not in prompt
+
+    t3 = mk_teacher(main, "Unrelated Teacher")
+    tc3 = user_client(client, "teacher", "tea_ex3", teacher=t3)
+    assert tc3.post(f"/ai/exam/{exam.id}/student/{s1.id}", json={}).status_code == 403
+
+
+# ------------------------------------------------------------------ Option B: attendance, fee reminder, test paper, study coach & owner usage
+def test_attendance_absent_and_fee_reminder_privacy(client, fake_gemini):
+    from datetime import date, datetime, timedelta
+    from decimal import Decimal
+    from app.models import LectureSession, BatchStudent, FeeDue, AcademicSession
+
+    main = main_branch()
+    t1 = mk_teacher(main, "Sonia Verma")
+    t2 = mk_teacher(main, "Other Tea")
+    s1 = mk_student(main, "Kabir Mehta")
+    s1.guardian_phone = "9988776655"
+    b = mk_batch(main, t1)
+    db.session.add(BatchStudent(batch_id=b.id, student_id=s1.id, status="active", enrolled_on=date.today(), fee_amount=1500))
+    sess = LectureSession(branch_id=main.id, batch_id=b.id, teacher_id=t1.id, lecture_date=date.today(),
+                          start_at=datetime.utcnow(), end_at=datetime.utcnow() + timedelta(hours=1))
+    db.session.add(sess)
+    db.session.add(FeeDue(branch_id=main.id, student_id=s1.id, session_id=AcademicSession.query.first().id,
+                          kind="monthly", label="Nov 2026 Fee", due_date=date.today() - timedelta(days=3),
+                          amount=Decimal("2500"), paid=Decimal("0"), status="pending"))
+    db.session.commit()
+
+    fake_gemini["reply"] = {"message": "Namaste, {student} aaj Physics class mein absent the."}
+    tc1 = user_client(client, "teacher", "tea_att", teacher=t1)
+    r = tc1.post(f"/ai/attendance/{sess.id}/absent-draft", json={"absent_ids": [s1.id], "language": "hinglish"})
+    data = r.get_json()
+    assert r.status_code == 200 and len(data["recipients"]) == 1
+    assert "wa.me/919988776655" in data["recipients"][0]["wa_url"]
+    assert "9988776655" not in fake_gemini["calls"][-1]["prompt"]
+
+    tc2 = user_client(client, "teacher", "tea_att2", teacher=t2)
+    assert tc2.post(f"/ai/attendance/{sess.id}/absent-draft", json={"absent_ids": [s1.id]}).status_code == 403
+
+    admin(client)
+    fake_gemini["reply"] = {"subject": "Fee Reminder", "message": "Namaste, Kabir ki ₹2,500 fee pending hai."}
+    rf = client.post(f"/ai/fees/{s1.id}/reminder", json={"language": "hinglish"})
+    fdata = rf.get_json()
+    assert rf.status_code == 200 and "wa.me/919988776655" in fdata["wa_url"]
+    fprompt = fake_gemini["calls"][-1]["prompt"]
+    assert "9988776655" not in fprompt and "Mehta" not in fprompt
+
+
+def test_test_paper_and_study_coach_and_owner_usage(client, app, fake_gemini):
+    from test_homework import parent_client
+
+    main, teacher, batches, s1, s2 = world(("Physics",))
+    exam = exam_with_papers(client, batches)
+    submit_all(client, exam, {s1: ["72"], s2: ["88"]})
+    client.post(f"/exams/{exam.id}/publish")
+
+    # Test paper generator: teacher allowed, student forbidden
+    fake_gemini["reply"] = {"title": "Motion Quiz", "paper_text": "1. Define velocity?", "answer_key": "1. Rate of displacement"}
+    tc = user_client(client, "teacher", "tea_tp", teacher=teacher)
+    rtp = tc.post("/ai/test-paper", json={"topic": "Laws of Motion", "paper_style": "mcq", "count": 5, "include_answers": True})
+    assert rtp.status_code == 200 and "Motion Quiz" in rtp.get_json()["title"]
+
+    # Student study coach + privacy check
+    sc = user_client(client, "student", "stu_sc", student=s1)
+    assert sc.post("/ai/test-paper", json={"topic": "Motion"}).status_code == 403
+    dash = sc.get("/student/dashboard")
+    assert b'id="ai-study-coach"' in dash.data
+
+    fake_gemini["reply"] = {"headline": "Good start!", "points": ["Revise Newton's laws"], "tip": "Practice 5 numericals daily."}
+    rsc = sc.post("/ai/study-coach", json={"mode": "doubt", "question": "What is inertia?", "language": "hinglish"})
+    assert rsc.status_code == 200 and "Good start!" in rsc.get_json()["headline"]
+    assert "72" in fake_gemini["calls"][-1]["prompt"]
+
+    # Parent can ask for linked child, not unlinked child
+    pc = parent_client(client, "par_sc", s1)
+    assert pc.post("/ai/study-coach", json={"mode": "plan", "student_id": s1.id}).status_code == 200
+    assert pc.post("/ai/study-coach", json={"mode": "plan", "student_id": s2.id}).status_code in (400, 403, 404)
+
+    # Owner AI usage & health page
+    make_user("owner", "boss_ai")
+    oc = app.test_client()
+    login(oc, "boss_ai")
+    page = oc.get("/owner/ai-usage")
+    assert page.status_code == 200 and b"AI usage" in page.data and b"study coach" in page.data
+    assert sc.get("/owner/ai-usage").status_code == 403

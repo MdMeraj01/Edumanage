@@ -1,9 +1,42 @@
 {% extends "base/admin_base.html" %}
 {% import "components/macros.html" as m %}
+{% import "components/ai.html" as aim %}
 {% block page_title %}Exams & results{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Exams &amp; results</h1>
-  {% if current_user.has_permission('exams.create') and current_user.role_name in ['owner', 'branch_admin'] %}<a class="btn btn-em" href="{{ url_for('exams.new') }}"><i class="bi bi-plus-lg"></i> New exam</a>{% endif %}</div>
+  <div class="d-flex flex-wrap gap-2 stack-sm">
+    {% if ai_enabled %}<button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#aiTestGen"><i class="bi bi-stars"></i> AI Test Paper</button>{% endif %}
+    {% if current_user.has_permission('exams.create') and current_user.role_name in ['owner', 'branch_admin'] %}<a class="btn btn-em" href="{{ url_for('exams.new') }}"><i class="bi bi-plus-lg"></i> New exam</a>{% endif %}
+  </div>
+</div>
+
+{% if ai_enabled %}
+<div class="collapse mb-3" id="aiTestGen">
+  <div class="ai-box" id="ai-paper-box">
+    <h3><i class="bi bi-stars"></i> AI Question Paper &amp; MCQ Generator</h3>
+    <div class="row g-2">
+      <div class="col-12 col-md-5"><input class="form-control" id="ai-tp-topic" maxlength="350" placeholder="Chapter / syllabus (e.g. Electrostatics, Class 12 Physics)" aria-label="Chapter or topic"></div>
+      <div class="col-6 col-md-2"><select class="form-select" id="ai-tp-style" aria-label="Paper format"><option value="mcq">MCQs (A/B/C/D)</option><option value="short">Short answer</option><option value="mixed">Mixed (MCQ + Short)</option></select></div>
+      <div class="col-6 col-md-2"><select class="form-select" id="ai-tp-count" aria-label="Questions"><option value="5">5 questions</option><option value="10" selected>10 questions</option><option value="15">15 questions</option><option value="20">20 questions</option></select></div>
+      <div class="col-6 col-md-3">{{ aim.language_select('ai-tp-lang') }}</div>
+      <div class="col-6 col-md-3"><input class="form-control" id="ai-tp-level" maxlength="80" placeholder="Level (e.g. NEET, CBSE 10)" aria-label="Level"></div>
+      <div class="col-6 col-md-2"><input class="form-control" id="ai-tp-marks" type="number" min="5" max="200" value="20" aria-label="Total marks" placeholder="Marks"></div>
+      <div class="col-12 col-md-auto d-flex align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" id="ai-tp-ans" checked><label class="form-check-label small" for="ai-tp-ans">Include answer key</label></div></div>
+      <div class="col-12 col-md-auto"><button type="button" class="btn btn-outline-secondary w-100" id="ai-tp-go" data-ai-url="{{ url_for('ai.test_paper') }}"><i class="bi bi-magic"></i> Generate paper</button></div>
+    </div>
+    <div id="ai-tp-msg" class="mt-2"></div>
+    <div id="ai-tp-result" hidden class="mt-3">
+      <div class="fw-bold mb-1" id="ai-tp-title"></div>
+      <div class="ai-out mb-2" id="ai-tp-paper"></div>
+      <div id="ai-tp-key-wrap" hidden><div class="small text-muted fw-semibold mt-2 mb-1">Answer Key</div><div class="ai-out mb-2" id="ai-tp-key"></div></div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="ai-tp-copy"><i class="bi bi-clipboard"></i> Copy paper</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="ai-tp-copy-key" hidden><i class="bi bi-key"></i> Copy answer key</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 <form class="row g-2 mb-3" method="get">
   <div class="col-6 col-md-3"><select class="form-select" name="session" aria-label="Session">{% for s in sessions %}<option value="{{ s.id }}" {{ 'selected' if session_id == s.id }}>{{ s.name }}</option>{% endfor %}</select></div>
@@ -32,3 +65,37 @@
 {{ m.pager(page, 'exams.index', args) }}
 {% else %}{{ m.empty_state("No exams found", "Create an exam, add a paper for each batch, then enter marks.", url_for('exams.new') if current_user.has_permission('exams.create') and current_user.role_name in ['owner', 'branch_admin'] else None, "New exam") }}{% endif %}
 {% endblock %}
+{% block page_scripts %}{% if ai_enabled %}<script>
+  (function () {
+    var go = document.getElementById('ai-tp-go');
+    if (!go || !window.EduAI) { return; }
+    var $ = function (id) { return document.getElementById(id); };
+    go.addEventListener('click', function () {
+      EduAI.busy(go, true); EduAI.say($('ai-tp-msg'), '');
+      EduAI.post(go.dataset.aiUrl, {
+        topic: $('ai-tp-topic').value,
+        level: $('ai-tp-level').value,
+        paper_style: $('ai-tp-style').value,
+        count: parseInt($('ai-tp-count').value, 10),
+        total_marks: parseInt($('ai-tp-marks').value || '20', 10),
+        include_answers: $('ai-tp-ans').checked,
+        language: $('ai-tp-lang').value
+      }).then(function (r) {
+        $('ai-tp-title').textContent = r.title || '';
+        $('ai-tp-paper').textContent = r.paper_text || '';
+        var hasKey = Boolean(r.answer_key);
+        $('ai-tp-key').textContent = r.answer_key || '';
+        $('ai-tp-key-wrap').hidden = !hasKey;
+        $('ai-tp-copy-key').hidden = !hasKey;
+        $('ai-tp-result').hidden = false;
+      }).catch(function (e) { EduAI.say($('ai-tp-msg'), e.message); }).then(function () { EduAI.busy(go, false); });
+    });
+    function copyEl(el) {
+      (navigator.clipboard ? navigator.clipboard.writeText(el.textContent) : Promise.reject()).then(
+        function () { EduAI.say($('ai-tp-msg'), 'Copied.', 'success'); },
+        function () { EduAI.say($('ai-tp-msg'), 'Select text and copy.', 'info'); });
+    }
+    $('ai-tp-copy').addEventListener('click', function () { copyEl($('ai-tp-paper')); });
+    $('ai-tp-copy-key').addEventListener('click', function () { copyEl($('ai-tp-key')); });
+  })();
+</script>{% endif %}{% endblock %}

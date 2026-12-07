@@ -1,6 +1,6 @@
 {% extends "base/admin_base.html" %}
 {% import "components/ai.html" as aim %}
-{% set can_ai = ai_enabled and current_user.role.name in ['owner', 'branch_admin'] and current_user.has_permission('results.view') %}
+{% set can_ai = ai_enabled and current_user.role.name in ['owner', 'branch_admin', 'teacher'] and current_user.has_permission('results.view') %}
 {% block page_title %}Marksheet{% endblock %}
 {% block content %}
 <div class="page-head">

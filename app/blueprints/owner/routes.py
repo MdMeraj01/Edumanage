@@ -48,3 +48,50 @@ def dashboard():
         session=AcademicSession.query.filter_by(is_current=True).first(),
         activity=AuditLog.query.order_by(AuditLog.created_at.desc()).limit(8).all(),
     )
+
+
+@bp.route("/ai-usage")
+@role_required("owner")
+def ai_usage():
+    from datetime import datetime, timedelta
+    from flask import current_app
+    from app.services import ai_service
+
+    now = datetime.utcnow()
+    since_30d = now - timedelta(days=30)
+    since_24h = now - timedelta(hours=24)
+
+    logs_30d = (AuditLog.query.filter(AuditLog.action == "ai.used", AuditLog.created_at >= since_30d)
+                .order_by(AuditLog.created_at.desc()).all())
+    by_feature = {}
+    by_user = {}
+    count_24h = 0
+    for row in logs_30d:
+        feat_name = row.details or "other"
+        by_feature[feat_name] = by_feature.get(feat_name, 0) + 1
+        uname = row.user.full_name if row.user else "System"
+        by_user[uname] = by_user.get(uname, 0) + 1
+        if row.created_at >= since_24h:
+            count_24h += 1
+
+    cfg = current_app.config
+    config_info = {
+        "configured": ai_service.configured(),
+        "model": cfg.get("GEMINI_MODEL"),
+        "fallback_model": cfg.get("GEMINI_FALLBACK_MODEL") or "None",
+        "max_concurrent": cfg.get("AI_MAX_CONCURRENT", 12),
+        "user_limit": cfg.get("AI_USER_LIMIT", "60 per hour"),
+        "public_limit": cfg.get("AI_PUBLIC_CHAT_LIMIT", "20 per hour;100 per day"),
+        "cache_ttl": cfg.get("AI_CACHE_TTL_SECONDS", 45),
+        "student_names_shared": bool(cfg.get("AI_SEND_STUDENT_NAMES")),
+    }
+    return render_template(
+        "owner/ai_usage.html",
+        runtime=ai_service.get_runtime_stats(),
+        config_info=config_info,
+        total_30d=len(logs_30d),
+        count_24h=count_24h,
+        by_feature=sorted(by_feature.items(), key=lambda x: -x[1]),
+        by_user=sorted(by_user.items(), key=lambda x: -x[1])[:15],
+        recent=logs_30d[:20],
+    )

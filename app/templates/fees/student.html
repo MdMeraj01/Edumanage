@@ -1,5 +1,6 @@
 {% extends "base/admin_base.html" %}
 {% import "components/macros.html" as m %}
+{% import "components/ai.html" as aim %}
 {% block page_title %}Fees · {{ s.full_name }}{% endblock %}
 {% block content %}
 {% set is_admin = current_user.role_name in ['owner','branch_admin'] %}
@@ -13,6 +14,26 @@
   <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value money fs-3">{{ totals.balance|inr }}</div><div class="stat-label">Balance</div></div></div>
   <div class="col-6 col-lg-3"><div class="panel-card h-100"><div class="stat-value money fs-3 text-danger">{{ totals.overdue|inr }}</div><div class="stat-label">Overdue</div></div></div>
 </div>
+
+{% if ai_enabled and totals.balance > 0 and current_user.has_permission('fees.view') %}
+<div class="ai-box mb-3" id="ai-fee-box">
+  <h3><i class="bi bi-stars"></i> AI polite fee reminder</h3>
+  <div class="row g-2 align-items-center">
+    <div class="col-6 col-md-3">{{ aim.language_select('ai-fee-lang') }}</div>
+    <div class="col-6 col-md-3">{{ aim.tone_select('ai-fee-tone') }}</div>
+    <div class="col-12 col-md-auto"><button type="button" class="btn btn-outline-secondary w-100" id="ai-fee-go" data-ai-url="{{ url_for('ai.fee_reminder', student_id=s.id) }}"><i class="bi bi-magic"></i> Draft reminder</button></div>
+  </div>
+  <div id="ai-fee-msg" class="mt-2"></div>
+  <div id="ai-fee-result" hidden class="mt-2">
+    <div class="small fw-semibold mb-1" id="ai-fee-subj"></div>
+    <div class="ai-out mb-2" id="ai-fee-text"></div>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="ai-fee-copy"><i class="bi bi-clipboard"></i> Copy message</button>
+      <a class="btn btn-sm btn-success" id="ai-fee-wa" href="#" target="_blank" rel="noopener" hidden><i class="bi bi-whatsapp"></i> Open in WhatsApp</a>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 {% for e in no_dues %}
 <div class="alert alert-warning">
@@ -70,3 +91,27 @@
   {% else %}<p class="text-muted mb-0">No payments yet.</p>{% endfor %}
 </div>
 {% endblock %}
+{% block page_scripts %}{% if ai_enabled and totals.balance > 0 and current_user.has_permission('fees.view') %}<script>
+  (function () {
+    var go = document.getElementById('ai-fee-go');
+    if (!go || !window.EduAI) { return; }
+    var $ = function (id) { return document.getElementById(id); };
+    var lang = $('ai-fee-lang');
+    if (lang) { lang.value = 'hinglish'; }
+    go.addEventListener('click', function () {
+      EduAI.busy(go, true); EduAI.say($('ai-fee-msg'), '');
+      EduAI.post(go.dataset.aiUrl, { language: $('ai-fee-lang').value, tone: $('ai-fee-tone').value }).then(function (r) {
+        $('ai-fee-subj').textContent = r.subject || '';
+        $('ai-fee-text').textContent = r.message || '';
+        var wa = $('ai-fee-wa');
+        if (r.wa_url) { wa.href = r.wa_url; wa.hidden = false; } else { wa.hidden = true; }
+        $('ai-fee-result').hidden = false;
+      }).catch(function (e) { EduAI.say($('ai-fee-msg'), e.message); }).then(function () { EduAI.busy(go, false); });
+    });
+    $('ai-fee-copy').addEventListener('click', function () {
+      (navigator.clipboard ? navigator.clipboard.writeText($('ai-fee-text').textContent) : Promise.reject()).then(
+        function () { EduAI.say($('ai-fee-msg'), 'Copied.', 'success'); },
+        function () { EduAI.say($('ai-fee-msg'), 'Select text and copy.', 'info'); });
+    });
+  })();
+</script>{% endif %}{% endblock %}

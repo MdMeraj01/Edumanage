@@ -66,8 +66,17 @@ def _public_limit():
 
 def _used(feature, entity=None, entity_id=None):
     """Remember WHO used AI and for what (never the text they wrote)."""
-    audit_service.log_action("ai.used", entity=entity, entity_id=entity_id, details=feature)
-    db.session.commit()
+    try:
+        audit_service.log_action("ai.used", entity=entity, entity_id=entity_id, details=feature)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        log.warning("Could not write AI audit row for %s", feature, exc_info=True)
+
+
+@bp.errorhandler(429)
+def _rate_limited(_e):
+    return _fail("Many requests just now. Please wait a minute and try again.", 429)
 
 
 def ai_endpoint(roles, perm=None):
@@ -129,7 +138,7 @@ def enquiry(enquiry_id):
 
 # ------------------------------------------------------------------ 3. exam remarks
 @bp.route("/exam/<int:exam_id>/student/<int:student_id>", methods=["POST"])
-@ai_endpoint(ADMIN, "results.view")
+@ai_endpoint(TEACHING, "results.view")
 def exam_remarks(exam_id, student_id):
     exam, student = db.get_or_404(Exam, exam_id), db.get_or_404(Student, student_id)
     ensure_branch_access(exam.branch_id)
@@ -137,6 +146,12 @@ def exam_remarks(exam_id, student_id):
     row = exam_service.student_result(exam, student)
     if row is None:
         return _fail("This student has no marks in this exam yet.", 404)
+    if current_user.role_name == "teacher":
+        me = academic_service.teacher_for_user(current_user)
+        own_subjects = [s for s in row["subjects"] if me and s["paper"].batch.teacher_id == me.id]
+        if not own_subjects:
+            return _fail("You can only generate remarks for batches you teach.", 403)
+        row = dict(row, subjects=own_subjects)
     result = feat.exam_remarks(exam, row, language=_choice(_body(), "language", feat.LANGUAGES, "en"))
     _used("exam remarks", "exam", exam.id)
     return jsonify(ok=True, **result)
@@ -161,7 +176,8 @@ def homework():
     count = data.get("count")
     result = feat.homework_draft(_text(data, "topic", 300), batch_name=batch_name, level=_text(data, "level", 80),
                                  count=count if isinstance(count, int) else 8,
-                                 language=_choice(data, "language", feat.LANGUAGES, "en"))
+                                 language=_choice(data, "language", feat.LANGUAGES, "en"),
+                                 include_answers=bool(data.get("include_answers")))
     _used("homework draft")
     return jsonify(ok=True, **result)
 
@@ -188,7 +204,8 @@ def finance():
     series = finance_report_service.monthly_series(today.replace(day=1), 6, branch_id)
     compare = finance_report_service.branch_comparison(start, end) if current_user.is_owner and not branch_id else []
     scope = (db.session.get(Branch, branch_id).name if branch_id and db.session.get(Branch, branch_id) else "all branches")
-    result = feat.finance_insights(summary, series, compare, start, end, scope)
+    result = feat.finance_insights(summary, series, compare, start, end, scope,
+                                   language=_choice(data, "language", feat.LANGUAGES, "en"))
     _used("finance insights")
     return jsonify(ok=True, **result)
 
@@ -234,3 +251,133 @@ def site_chat():
         log.exception("Website chat failed")
         return _fail("Something went wrong. Please try again.", 500)
     return jsonify(ok=True, answer=answer)
+
+
+# ------------------------------------------------------------------ 9. absent student WhatsApp draft
+@bp.route("/attendance/<int:session_id>/absent-draft", methods=["POST"])
+@ai_endpoint(TEACHING)
+def absent_draft(session_id):
+    from app.models import LectureSession, BatchStudent
+    from app.services import communication_service
+    sess = db.get_or_404(LectureSession, session_id)
+    ensure_branch_access(sess.branch_id)
+    if current_user.role_name == "teacher":
+        me = academic_service.teacher_for_user(current_user)
+        if not (me and sess.teacher_id == me.id):
+            return _fail("This is not your lecture.", 403)
+    data = _body()
+    # Accept live checked IDs from the attendance sheet OR read saved absent rows from DB
+    raw_ids = data.get("absent_ids")
+    absent_students = []
+    if isinstance(raw_ids, list) and raw_ids:
+        id_set = {int(x) for x in raw_ids if str(x).isdigit()}
+        enrolled = BatchStudent.query.filter_by(batch_id=sess.batch_id, status="active").all()
+        absent_students = [e.student for e in enrolled if e.student_id in id_set and e.student]
+    else:
+        absent_students = [r.student for r in sess.records if r.status == "absent" and r.student]
+    if not absent_students:
+        return _fail("No absent students selected in this lecture yet.", 400)
+    result = feat.attendance_absent_draft(
+        sess, len(absent_students),
+        language=_choice(data, "language", feat.LANGUAGES, "hinglish"),
+        tone=_choice(data, "tone", feat.TONES, "friendly"),
+    )
+    tpl = result["message"]
+    recipients = []
+    for st in absent_students[:40]:
+        text = communication_service.personalise(tpl, {"student": st.full_name.split()[0]})
+        recipients.append({
+            "student": st.full_name,
+            "wa_url": communication_service.wa_link(st.guardian_phone or st.phone, text),
+            "message": text,
+        })
+    _used("absentee follow-up", "lecture_session", sess.id)
+    return jsonify(ok=True, template=tpl, recipients=recipients)
+
+
+# ------------------------------------------------------------------ 10. student fee reminder draft
+@bp.route("/fees/<int:student_id>/reminder", methods=["POST"])
+@ai_endpoint(FINANCE, "fees.view")
+def fee_reminder(student_id):
+    from app.services import communication_service, fee_service
+    st = db.get_or_404(Student, student_id)
+    ensure_branch_access(st.branch_id)
+    totals = fee_service.student_totals(st)
+    if totals["balance"] <= 0:
+        return _fail("This student has no pending fees.", 400)
+    data = _body()
+    dues = [d for d in fee_service.outstanding(st) if d.overdue] or fee_service.outstanding(st)
+    result = feat.fee_reminder_draft(
+        st, totals, dues,
+        language=_choice(data, "language", feat.LANGUAGES, "hinglish"),
+        tone=_choice(data, "tone", feat.TONES, "friendly"),
+    )
+    wa_url = communication_service.wa_link(st.guardian_phone or st.phone, result["message"])
+    _used("fee reminder draft", "student", st.id)
+    return jsonify(ok=True, wa_url=wa_url, **result)
+
+
+# ------------------------------------------------------------------ 11. test paper / MCQ generator
+@bp.route("/test-paper", methods=["POST"])
+@ai_endpoint(TEACHING, "exams.view")
+def test_paper():
+    data = _body()
+    batch_name = ""
+    batch_id = data.get("batch_id")
+    if isinstance(batch_id, (int, str)) and str(batch_id).isdigit():
+        batch = db.session.get(Batch, int(batch_id))
+        if batch:
+            ensure_branch_access(batch.branch_id)
+            if current_user.role_name == "teacher":
+                me = academic_service.teacher_for_user(current_user)
+                if not (me and batch.teacher_id == me.id):
+                    return _fail("This is not your batch.", 403)
+            batch_name = f"{batch.name} ({batch.subject.name})" if batch.subject else batch.name
+    count = data.get("count")
+    total_marks = data.get("total_marks")
+    result = feat.test_paper_draft(
+        _text(data, "topic", 350),
+        batch_name=batch_name,
+        level=_text(data, "level", 80),
+        paper_style=_choice(data, "paper_style", tuple(feat.PAPER_STYLES), "mcq"),
+        count=count if isinstance(count, int) else 10,
+        total_marks=total_marks if isinstance(total_marks, int) else 20,
+        include_answers=bool(data.get("include_answers", True)),
+        language=_choice(data, "language", feat.LANGUAGES, "en"),
+    )
+    _used("test paper draft")
+    return jsonify(ok=True, **result)
+
+
+# ------------------------------------------------------------------ 12. Student / Parent AI study coach
+@bp.route("/study-coach", methods=["POST"])
+@ai_endpoint(("student", "parent"))
+def study_coach():
+    from app.models import Parent
+    data = _body()
+    student = None
+    if current_user.role_name == "student":
+        student = Student.query.filter_by(user_id=current_user.id).first()
+    else:
+        me = Parent.query.filter_by(user_id=current_user.id).first()
+        sid = data.get("student_id")
+        allowed_ids = {l.student_id for l in me.links} if me else set()
+        if sid is not None and sid != "":
+            if not (isinstance(sid, (int, str)) and str(sid).isdigit() and int(sid) in allowed_ids):
+                return _fail("You are not allowed to view this student.", 403)
+            student = db.session.get(Student, int(sid))
+        elif len(allowed_ids) == 1:
+            student = db.session.get(Student, next(iter(allowed_ids)))
+        elif allowed_ids:
+            return _fail("Choose a child first.", 400)
+    if not student:
+        return _fail("No linked student profile found.", 404)
+    mode = _choice(data, "mode", ("plan", "doubt"), "plan")
+    result = feat.study_coach(
+        student,
+        question=_text(data, "question", 500),
+        language=_choice(data, "language", feat.LANGUAGES, "en"),
+        mode=mode,
+    )
+    _used(f"study coach ({mode})", "student", student.id)
+    return jsonify(ok=True, **result)

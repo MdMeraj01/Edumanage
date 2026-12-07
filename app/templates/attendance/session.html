@@ -1,5 +1,6 @@
 {% extends "base/admin_base.html" %}
 {% import "components/macros.html" as m %}
+{% import "components/ai.html" as aim %}
 {% set key, label, css = state %}
 {% block page_title %}Lecture{% endblock %}
 {% block content %}
@@ -92,6 +93,23 @@
     {% endif %}
   </form>
 </div>
+
+{% if ai_enabled and rows and current_user.role_name in ['owner', 'branch_admin', 'teacher'] %}
+<div class="ai-box mt-3" id="ai-absent-box">
+  <h3><i class="bi bi-stars"></i> AI WhatsApp follow-up for absent students</h3>
+  <div class="row g-2 align-items-center">
+    <div class="col-6 col-md-3">{{ aim.language_select('ai-ab-lang') }}</div>
+    <div class="col-6 col-md-3">{{ aim.tone_select('ai-ab-tone') }}</div>
+    <div class="col-12 col-md-auto"><button type="button" class="btn btn-outline-secondary w-100" id="ai-ab-go" data-ai-url="{{ url_for('ai.absent_draft', session_id=s.id) }}"><i class="bi bi-magic"></i> Draft WhatsApp message</button></div>
+  </div>
+  <div id="ai-ab-msg" class="mt-2"></div>
+  <div id="ai-ab-result" hidden class="mt-2">
+    <div class="ai-out mb-2" id="ai-ab-tpl"></div>
+    <div id="ai-ab-list" class="d-flex flex-column gap-2"></div>
+  </div>
+  <div class="form-text mt-2">Only first names, subject and date go to the AI. Review and send on WhatsApp yourself.</div>
+</div>
+{% endif %}
 {% endblock %}
 {% block page_scripts %}
 <script>
@@ -116,6 +134,51 @@
       });
     });
     recount();
+
+    var abGo = document.getElementById("ai-ab-go");
+    if (abGo && window.EduAI) {
+      var $ = function (id) { return document.getElementById(id); };
+      abGo.addEventListener("click", function () {
+        var ids = [];
+        cards.forEach(function (c) {
+          if (c.dataset.status === "absent") {
+            var inp = c.querySelector("input[name^=status_]");
+            if (inp) {
+              var m = inp.name.match(/^status_(\d+)$/);
+              if (m) { ids.push(parseInt(m[1], 10)); }
+            }
+          }
+        });
+        EduAI.busy(abGo, true); EduAI.say($("ai-ab-msg"), "");
+        EduAI.post(abGo.dataset.aiUrl, {
+          absent_ids: ids,
+          language: $("ai-ab-lang").value,
+          tone: $("ai-ab-tone").value
+        }).then(function (r) {
+          $("ai-ab-tpl").textContent = r.template;
+          var list = $("ai-ab-list"); list.innerHTML = "";
+          (r.recipients || []).forEach(function (rec) {
+            var row = document.createElement("div");
+            row.className = "d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 bg-white border rounded";
+            var name = document.createElement("span");
+            name.className = "small fw-semibold";
+            name.textContent = rec.student;
+            row.appendChild(name);
+            if (rec.wa_url) {
+              var a = document.createElement("a");
+              a.className = "btn btn-sm btn-success";
+              a.href = rec.wa_url;
+              a.target = "_blank";
+              a.rel = "noopener";
+              a.textContent = "WhatsApp parent";
+              row.appendChild(a);
+            }
+            list.appendChild(row);
+          });
+          $("ai-ab-result").hidden = false;
+        }).catch(function (e) { EduAI.say($("ai-ab-msg"), e.message); }).then(function () { EduAI.busy(abGo, false); });
+      });
+    }
   })();
 </script>
 {% endblock %}

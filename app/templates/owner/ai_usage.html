@@ -1,0 +1,64 @@
+{% extends "base/admin_base.html" %}
+{% block page_title %}AI usage &amp; health{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>AI usage &amp; multi-user health</h1><div class="text-muted small">Live concurrency pool, cache savings and 30-day usage log (no prompts are ever stored).</div></div>
+  <span class="badge text-bg-{{ 'success' if config_info.configured else 'secondary' }} fs-6">{{ 'AI Active' if config_info.configured else 'AI Off' }}</span>
+</div>
+
+<div class="row g-2 g-sm-3 mb-3">
+  <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value">{{ total_30d }}</div><div class="stat-label">Last 30 days</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value">{{ count_24h }}</div><div class="stat-label">Last 24 hours</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value">{{ runtime.in_flight }} / {{ config_info.max_concurrent }}</div><div class="stat-label">Active / Max pool</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value">{{ runtime.peak_concurrent }}</div><div class="stat-label">Peak simultaneous</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value">{{ runtime.cache_hits + runtime.coalesced_hits }}</div><div class="stat-label">Cache / Dedup hits</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="panel-card h-100"><div class="stat-value {{ 'text-danger' if runtime.total_errors > 0 else '' }}">{{ runtime.total_errors }}</div><div class="stat-label">Errors (this worker)</div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-6">
+    <div class="panel-card h-100">
+      <h2>By feature (last 30 days)</h2>
+      {% for feat, n in by_feature %}
+        <div class="doc-row"><div class="name fw-semibold">{{ feat }}</div><span class="badge text-bg-light border">{{ n }}</span></div>
+      {% else %}<p class="text-muted mb-0">No AI requests recorded in the last 30 days.</p>{% endfor %}
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="panel-card h-100">
+      <h2>By staff / user (top 15)</h2>
+      {% for uname, n in by_user %}
+        <div class="doc-row"><div class="name">{{ uname }}</div><span class="badge text-bg-light border">{{ n }}</span></div>
+      {% else %}<p class="text-muted mb-0">No user activity yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-5">
+    <div class="panel-card h-100">
+      <h2>Engine &amp; quota settings</h2>
+      <dl class="kv mb-0">
+        <dt>Primary model</dt><dd><code>{{ config_info.model }}</code></dd>
+        <dt>Fallback model</dt><dd><code>{{ config_info.fallback_model }}</code></dd>
+        <dt>User limit</dt><dd>{{ config_info.user_limit }}</dd>
+        <dt>Public website limit</dt><dd>{{ config_info.public_limit }}</dd>
+        <dt>Cache TTL</dt><dd>{{ config_info.cache_ttl }}s</dd>
+        <dt>Student names in Ask AI</dt><dd>{{ 'Enabled' if config_info.student_names_shared else 'Off (IDs only)' }}</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-12 col-lg-7">
+    <div class="panel-card h-100">
+      <h2>Recent AI events</h2>
+      {% for r in recent %}
+        <div class="doc-row">
+          <div class="name"><strong>{{ r.details or 'AI request' }}</strong>
+            <div class="small text-muted">{{ r.user.full_name if r.user else 'Visitor' }} · {{ r.created_at|localtime }}</div></div>
+          {% if r.entity %}<span class="badge text-bg-light border">{{ r.entity }}</span>{% endif %}
+        </div>
+      {% else %}<p class="text-muted mb-0">No recent events.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

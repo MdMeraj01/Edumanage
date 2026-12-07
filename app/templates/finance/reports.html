@@ -1,5 +1,6 @@
 {% extends "base/admin_base.html" %}
 {% import "components/macros.html" as m %}
+{% import "components/ai.html" as aim %}
 {% block page_title %}Financial report{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Financial report</h1><a class="btn btn-outline-secondary" href="{{ url_for('finance.reports_xlsx', **request.args) }}"><i class="bi bi-file-earmark-excel"></i> Excel</a></div>
@@ -13,7 +14,10 @@
 <div class="ai-box mb-3" id="ai-box">
   <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
     <h3 class="mb-0"><i class="bi bi-stars"></i> Explain this report</h3>
-    <button type="button" class="btn btn-outline-secondary" id="ai-go" data-ai-url="{{ url_for('ai.finance') }}"><i class="bi bi-magic"></i> Explain in simple words</button>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <div style="min-width:9.5rem">{{ aim.language_select('ai-language') }}</div>
+      <button type="button" class="btn btn-outline-secondary" id="ai-go" data-ai-url="{{ url_for('ai.finance') }}"><i class="bi bi-magic"></i> Explain in simple words</button>
+    </div>
   </div>
   <div id="ai-msg" class="mt-2"></div>
   <div id="ai-result" hidden class="mt-2">
@@ -68,7 +72,7 @@
       var f = document.querySelector('form[method=get]');
       var val = function (n) { var e = f && f.elements[n]; return e ? e.value : ''; };
       EduAI.busy(go, true); EduAI.say($('ai-msg'), '');
-      EduAI.post(go.dataset.aiUrl, { from: val('from'), to: val('to'), branch: val('branch') }).then(function (r) {
+      EduAI.post(go.dataset.aiUrl, { from: val('from'), to: val('to'), branch: val('branch'), language: $('ai-language').value }).then(function (r) {
         $('ai-headline').textContent = r.headline; list('ai-points', r.points); list('ai-watch', r.watch);
         $('ai-watch-box').hidden = !(r.watch && r.watch.length); $('ai-result').hidden = false;
       }).catch(function (e) { EduAI.say($('ai-msg'), e.message); }).then(function () { EduAI.busy(go, false); });

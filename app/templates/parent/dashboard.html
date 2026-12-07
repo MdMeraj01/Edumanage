@@ -1,4 +1,5 @@
 {% extends "base/admin_base.html" %}
+{% import "components/ai.html" as aim %}
 {% block page_title %}My children{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -33,4 +34,6 @@
   {% endfor %}
 </div>
 {% else %}<div class="panel-card"><p class="text-muted mb-0">No children are linked to your account yet. Please contact the institute.</p></div>{% endif %}
+{% if ai_enabled and children %}{{ aim.study_coach_box(children=children) }}{% endif %}
 {% endblock %}
+{% block page_scripts %}{% if ai_enabled and children %}{{ aim.study_coach_script() }}{% endif %}{% endblock %}

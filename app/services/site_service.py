@@ -163,6 +163,11 @@ _CACHE_TTL = 60
 def invalidate_cache():
     with _CACHE_LOCK:
         _SITE_CACHE.clear()
+    try:
+        from app.services import ai_service
+        ai_service.invalidate_cache("site_knowledge")
+    except Exception:
+        pass
 
 
 def _cached(key, fn):

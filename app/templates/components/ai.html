@@ -3,3 +3,57 @@
   <option value="en">English</option><option value="hi">हिन्दी (Hindi)</option><option value="mr">मराठी (Marathi)</option><option value="hinglish">Hinglish</option></select>{% endmacro %}
 {% macro tone_select(id) %}<select class="form-select" id="{{ id }}" aria-label="Tone">
   <option value="friendly">Friendly</option><option value="formal">Formal</option><option value="firm">Polite but firm</option><option value="short">Very short</option></select>{% endmacro %}
+
+{% macro study_coach_box(children=none, default_student_id=none) %}
+<div class="ai-box mt-3" id="ai-study-coach">
+  <h3><i class="bi bi-stars"></i> AI Study Coach</h3>
+  <div class="row g-2">
+    {% if children is not none %}
+    <div class="col-12 col-md-4"><select class="form-select" id="ai-sc-student" aria-label="Child">
+      {% for c in children %}<option value="{{ c.id }}">{{ c.full_name }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div class="col-6 col-md-3"><select class="form-select" id="ai-sc-mode" aria-label="Mode">
+      <option value="plan">Study plan &amp; weak areas</option>
+      {% if children is none %}<option value="doubt">Explain a subject doubt</option>{% endif %}
+    </select></div>
+    <div class="col-6 col-md-3">{{ language_select('ai-sc-lang') }}</div>
+    <div class="col-12"><input class="form-control" id="ai-sc-q" maxlength="500"
+      placeholder="{{ 'Optional focus topic (e.g. Physics test next week)' if children is not none else 'Ask a subject doubt or focus topic (e.g. Quadratic formula or Physics)' }}" aria-label="Topic or doubt"></div>
+    <div class="col-12 col-md-auto"><button type="button" class="btn btn-outline-secondary w-100" id="ai-sc-go" data-ai-url="{{ url_for('ai.study_coach') }}"><i class="bi bi-magic"></i> Ask Study Coach</button></div>
+  </div>
+  <div id="ai-sc-msg" class="mt-2"></div>
+  <div id="ai-sc-result" hidden class="mt-2">
+    <div class="fw-semibold mb-1" id="ai-sc-head"></div>
+    <ul class="mb-2" id="ai-sc-points"></ul>
+    <div class="small text-muted" id="ai-sc-tip"></div>
+  </div>
+  <div class="form-text mt-2">Uses only your published marks and active homework (no phone or private info).</div>
+</div>
+{% endmacro %}
+
+{% macro study_coach_script() %}<script>
+  (function () {
+    var go = document.getElementById('ai-sc-go');
+    if (!go || !window.EduAI) { return; }
+    var $ = function (id) { return document.getElementById(id); };
+    function run() {
+      var st = $('ai-sc-student');
+      var payload = {
+        mode: $('ai-sc-mode').value,
+        language: $('ai-sc-lang').value,
+        question: $('ai-sc-q').value
+      };
+      if (st) { payload.student_id = parseInt(st.value, 10); }
+      EduAI.busy(go, true); EduAI.say($('ai-sc-msg'), '');
+      EduAI.post(go.dataset.aiUrl, payload).then(function (r) {
+        $('ai-sc-head').textContent = r.headline || '';
+        var ul = $('ai-sc-points'); ul.innerHTML = '';
+        (r.points || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+        $('ai-sc-tip').textContent = r.tip ? ('Tip: ' + r.tip) : '';
+        $('ai-sc-result').hidden = false;
+      }).catch(function (e) { EduAI.say($('ai-sc-msg'), e.message); }).then(function () { EduAI.busy(go, false); });
+    }
+    go.addEventListener('click', run);
+    $('ai-sc-q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+  })();
+</script>{% endmacro %}

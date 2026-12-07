@@ -77,6 +77,12 @@ class BaseConfig:
     AI_SEND_STUDENT_NAMES = os.getenv("AI_SEND_STUDENT_NAMES", "0") == "1"
     AI_USER_LIMIT = os.getenv("AI_USER_LIMIT", "60 per hour")            # per signed-in person
     AI_PUBLIC_CHAT_LIMIT = os.getenv("AI_PUBLIC_CHAT_LIMIT", "20 per hour;100 per day")   # per visitor address (website chat)
+    AI_MAX_CONCURRENT = int(os.getenv("AI_MAX_CONCURRENT", "12"))        # simultaneous upstream Gemini calls per worker
+    AI_QUEUE_TIMEOUT_SECONDS = float(os.getenv("AI_QUEUE_TIMEOUT_SECONDS", "12"))
+    AI_RETRY_ATTEMPTS = int(os.getenv("AI_RETRY_ATTEMPTS", "2"))         # exponential backoff retries on 429/5xx
+    AI_RETRY_BASE_DELAY = float(os.getenv("AI_RETRY_BASE_DELAY", "0.45"))
+    AI_CACHE_TTL_SECONDS = int(os.getenv("AI_CACHE_TTL_SECONDS", "45"))
+    AI_POOL_SIZE = int(os.getenv("AI_POOL_SIZE", "32"))
 
     # Country code put in front of 10-digit phone numbers for WhatsApp links (91 = India)
     DEFAULT_COUNTRY_CODE = os.getenv("DEFAULT_COUNTRY_CODE", "91")
@@ -134,6 +140,9 @@ class TestingConfig(BaseConfig):
     GEMINI_MODEL = "gemini-flash-latest"
     GEMINI_FALLBACK_MODEL = "gemini-flash-lite-latest"
     AI_ENABLED = True
+    AI_RETRY_ATTEMPTS = 0
+    AI_RETRY_BASE_DELAY = 0.0
+    AI_CACHE_TTL_SECONDS = 0
     VAPID_PUBLIC_KEY = "BFoqxLMIn-PII4Lebqj4bz6glpCe2UaaAajaMbgFpcu3cSmz0AFW3gSI7epFu9CBqBpZTENZk1i4tAwZZcQZ_B0"
     VAPID_PRIVATE_KEY = "VB6sEg1inQN4ej5ItqivoOaKKLNgamCYFKOANsCLtsY"
 

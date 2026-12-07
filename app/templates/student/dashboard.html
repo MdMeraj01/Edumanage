@@ -1,4 +1,5 @@
 {% extends "base/admin_base.html" %}
+{% import "components/ai.html" as aim %}
 {% block page_title %}My dashboard{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Welcome, {{ current_user.full_name }}</h1></div>
@@ -28,6 +29,8 @@
   <div class="col-12"><div class="panel-card"><h2>My batches</h2>
     {% for b in batches %}<div class="doc-row"><div class="name"><strong>{{ b.name }}</strong><div class="small text-muted">{{ b.teacher.full_name }} · {{ schedule_text(b) }}</div></div></div>
     {% else %}<p class="text-muted mb-0">You are not in any batch yet.</p>{% endfor %}</div></div>
+  {% if ai_enabled %}<div class="col-12">{{ aim.study_coach_box() }}</div>{% endif %}
 </div>
 {% endif %}
 {% endblock %}
+{% block page_scripts %}{% if ai_enabled and me %}{{ aim.study_coach_script() }}{% endif %}{% endblock %}
