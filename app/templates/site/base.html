@@ -25,7 +25,10 @@
   <meta name="twitter:description" content="{{ page_desc|truncate(200, True, '…') }}">
   <meta name="twitter:image" content="{{ abs_url(share_img) }}">
   {% include "components/pwa_head.html" %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css', v='6') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css', v='7') }}">
   <style>:root { --primary: {{ site.primary }}; --primary-dark: {{ site.primary_dark }}; }</style>
   <script>document.documentElement.classList.add('js');</script>
   {% if jsonld %}<script type="application/ld+json">{{ jsonld|tojson }}</script>{% endif %}

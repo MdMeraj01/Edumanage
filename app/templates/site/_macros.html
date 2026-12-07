@@ -1,14 +1,17 @@
 {% macro initials(name) %}{{ (name.split()|map('first')|list)[:2]|join|upper if name else '?' }}{% endmacro %}
 
 {% macro course_card(c) %}
-<a class="card rv" href="/courses/{{ c.slug }}">
-  <div class="thumb">{% if c.image %}<img src="{{ img(c.image) }}" alt="" loading="lazy" width="640" height="400">{% else %}<div class="ph">{{ c.title[:1] }}</div>{% endif %}
+<a class="card rv course-card" href="/courses/{{ c.slug }}">
+  <div class="thumb">{% if c.image %}<img src="{{ img(c.image) }}" alt="" loading="lazy" width="640" height="400">{% else %}<div class="ph"><span>{{ c.title[:1] }}</span></div>{% endif %}
     {% if c.badge %}<span class="badge-corner">{{ c.badge }}</span>{% endif %}</div>
   <div class="body">
     {% if c.audience %}<span class="chip">{{ c.audience }}</span>{% endif %}
     <h3>{{ c.title }}</h3>
-    <p>{{ c.tagline or '' }}</p>
-    <div class="meta" style="margin-top:auto">{% if c.duration %}{{ icon('clock', 14) }} {{ c.duration }}{% endif %}{% if c.fee_text %} &nbsp;·&nbsp; {{ c.fee_text }}{% endif %}</div>
+    {% if c.tagline %}<p>{{ c.tagline }}</p>{% endif %}
+    <div class="card-foot">
+      <div class="meta">{% if c.duration %}{{ icon('clock', 14) }} {{ c.duration }}{% endif %}{% if c.fee_text %}{% if c.duration %} &nbsp;·&nbsp; {% endif %}{{ c.fee_text }}{% endif %}</div>
+      <span class="card-go" aria-hidden="true">{{ icon('arrow', 15) }}</span>
+    </div>
   </div>
 </a>
 {% endmacro %}
@@ -18,19 +21,23 @@
   <div class="avatar">{% if f.photo %}<img src="{{ img(f.photo) }}" alt="{{ f.name }}" loading="lazy" width="108" height="108">{% else %}{{ initials(f.name) }}{% endif %}</div>
   <h3>{{ f.name }}</h3>
   {% if f.role_title %}<div class="role">{{ f.role_title }}</div>{% endif %}
-  {% if f.qualification %}<div class="meta">{{ f.qualification }}</div>{% endif %}
-  {% if f.experience %}<div class="meta">{{ f.experience }} experience</div>{% endif %}
-  {% if f.bio %}<p style="margin-top:.5rem">{{ f.bio }}</p>{% endif %}
+  {% if f.bio %}<p style="margin-top:.55rem">{{ f.bio }}</p>{% endif %}
+  {% if f.qualification or f.experience %}
+  <div class="person-meta">
+    {% if f.qualification %}<span>{{ f.qualification }}</span>{% endif %}
+    {% if f.experience %}<span>{{ f.experience }} exp.</span>{% endif %}
+  </div>
+  {% endif %}
 </div>
 {% endmacro %}
 
 {% macro achiever_card(a) %}
 <div class="card achiever rv">
   <div class="avatar">{% if a.photo %}<img src="{{ img(a.photo) }}" alt="{{ a.name }}" loading="lazy" width="108" height="108">{% else %}{{ initials(a.name) }}{% endif %}</div>
+  {% if a.headline %}<div class="chip gold" style="align-self:center;margin:.15rem 0 .25rem">{{ a.headline }}</div>{% endif %}
   <h3>{{ a.name }}</h3>
-  {% if a.headline %}<div class="score">{{ a.headline }}</div>{% endif %}
   {% if a.detail %}<p>{{ a.detail }}</p>{% endif %}
-  <div class="meta">{{ [a.course_name, a.year]|select|join(' · ') }}</div>
+  <div class="meta" style="margin-top:auto;padding-top:.5rem">{{ [a.course_name, a.year]|select|join(' · ') }}</div>
 </div>
 {% endmacro %}
 
@@ -39,9 +46,9 @@
 <div class="card quote rv">
   <div class="quote-top">
     <div class="stars" aria-label="{{ stars }} out of 5 stars">{% for i in range(stars) %}{{ icon('star', 16) }}{% endfor %}{% for i in range(5 - stars) %}<span class="star-off">{{ icon('star', 16) }}</span>{% endfor %}</div>
-    <span class="rating-pill">{{ stars }} / 5</span>
+    <span class="rating-pill">{{ stars }}.0</span>
   </div>
-  <p class="t">“{{ t.text }}”</p>
+  <p class="t"><span class="q-mark" aria-hidden="true">“</span>{{ t.text }}</p>
   <div class="who"><div class="avatar">{% if t.photo %}<img src="{{ img(t.photo) }}" alt="" loading="lazy" width="44" height="44">{% else %}{{ initials(t.name) }}{% endif %}</div>
     <div><strong>{{ t.name }}</strong>
       <div class="meta">{{ t.role_text or '' }}{% if t.source in ('student', 'parent') %} <span class="verified-chip">{{ 'Verified student' if t.source == 'student' else 'Verified parent' }}</span>{% endif %}</div>
@@ -52,22 +59,32 @@
 
 {% macro post_card(p) %}
 <a class="card rv" href="/news/{{ p.slug }}">
-  <div class="thumb">{% if p.cover %}<img src="{{ img(p.cover) }}" alt="" loading="lazy" width="640" height="400">{% else %}<div class="ph">{{ icon('calendar', 40) }}</div>{% endif %}</div>
+  <div class="thumb">{% if p.cover %}<img src="{{ img(p.cover) }}" alt="" loading="lazy" width="640" height="400">{% else %}<div class="ph">{{ icon('calendar', 38) }}</div>{% endif %}</div>
   <div class="body">
     <span class="chip {{ 'gold' if p.category == 'achievement' }}">{{ p.category_label }}</span>
     <h3>{{ p.title }}</h3>
-    <p>{{ p.summary or '' }}</p>
-    <div class="meta" style="margin-top:auto">{{ p.published_on.strftime('%d %b %Y') }}{% if p.event_date %} · Event on {{ p.event_date.strftime('%d %b %Y') }}{% endif %}</div>
+    {% if p.summary %}<p>{{ p.summary }}</p>{% endif %}
+    <div class="card-foot">
+      <div class="meta">{{ p.published_on.strftime('%d %b %Y') }}{% if p.event_date %} · Event on {{ p.event_date.strftime('%d %b %Y') }}{% endif %}</div>
+      <span class="card-go" aria-hidden="true">{{ icon('arrow', 15) }}</span>
+    </div>
   </div>
 </a>
 {% endmacro %}
 
-{% macro section_head(eyebrow, title, text='') %}
-<div class="section-head"><span class="eyebrow">{{ eyebrow }}</span><h2>{{ title }}</h2>{% if text %}<p class="lead">{{ text }}</p>{% endif %}</div>
+{% macro section_head(eyebrow, title, text='', more_href='', more_label='') %}
+<div class="section-head{{ ' split' if more_href else '' }}">
+  <div>
+    <span class="eyebrow">{{ eyebrow }}</span>
+    <h2>{{ title }}</h2>
+    {% if text %}<p class="lead">{{ text }}</p>{% endif %}
+  </div>
+  {% if more_href %}<a class="btn btn-sm btn-ghost section-more" href="{{ more_href }}">{{ more_label or 'View all' }} {{ icon('arrow', 15) }}</a>{% endif %}
+</div>
 {% endmacro %}
 
 {% macro page_head(title, crumb, text='', parent_url='', parent_label='') %}
-<section class="page-hero"><div class="container"><div class="crumbs"><a href="/">Home</a> / {% if parent_url %}<a href="{{ parent_url }}">{{ parent_label }}</a> / {% endif %}{{ crumb }}</div><h1 style="font-size:clamp(1.8rem,4vw,2.6rem)">{{ title }}</h1>{% if text %}<p class="lead" style="margin:0;max-width:44rem">{{ text }}</p>{% endif %}</div></section>
+<section class="page-hero"><div class="container"><div class="crumbs"><a href="/">Home</a> / {% if parent_url %}<a href="{{ parent_url }}">{{ parent_label }}</a> / {% endif %}{{ crumb }}</div><h1 style="font-size:clamp(1.85rem,4vw,2.7rem)">{{ title }}</h1>{% if text %}<p class="lead" style="margin:0;max-width:44rem">{{ text }}</p>{% endif %}</div></section>
 {% endmacro %}
 
 {% macro empty(text) %}<div class="empty"><p>{{ text }}</p><a class="btn" href="{{ url_for('enquire.public_form') }}">Send an enquiry</a></div>{% endmacro %}
