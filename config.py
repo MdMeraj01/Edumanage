@@ -143,8 +143,8 @@ class TestingConfig(BaseConfig):
     AI_RETRY_ATTEMPTS = 0
     AI_RETRY_BASE_DELAY = 0.0
     AI_CACHE_TTL_SECONDS = 0
-    VAPID_PUBLIC_KEY = "BFoqxLMIn-PII4Lebqj4bz6glpCe2UaaAajaMbgFpcu3cSmz0AFW3gSI7epFu9CBqBpZTENZk1i4tAwZZcQZ_B0"
-    VAPID_PRIVATE_KEY = "VB6sEg1inQN4ej5ItqivoOaKKLNgamCYFKOANsCLtsY"
+    VAPID_PUBLIC_KEY = ""
+    VAPID_PRIVATE_KEY = ""
 
 
 config = {

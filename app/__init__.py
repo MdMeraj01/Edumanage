@@ -13,6 +13,9 @@ def create_app(config_name=None):
     config_name = config_name or os.getenv("FLASK_ENV", "development")
     app = Flask(__name__)
     app.config.from_object(config.get(config_name, config["development"]))
+    if app.testing and not (app.config.get("VAPID_PUBLIC_KEY") and app.config.get("VAPID_PRIVATE_KEY")):
+        from app.services.push_service import generate_keys
+        app.config["VAPID_PUBLIC_KEY"], app.config["VAPID_PRIVATE_KEY"] = generate_keys()
     if config_name == "production" and not app.testing and app.config.get("SECRET_KEY") in ("", "dev-only-change-me", None):
         raise RuntimeError("SECRET_KEY must be set to a strong random value in production.")
     if not app.testing:
