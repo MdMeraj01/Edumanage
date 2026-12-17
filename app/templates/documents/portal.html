@@ -6,10 +6,151 @@
 <div class="page-head"><div><h1>Documents</h1><div class="text-muted small">{{ student.full_name }}</div></div></div>
 
 <div class="panel-card mb-3">
-  <h2>ID card</h2>
-  {% if card %}<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <div><strong>{{ card.card_no }}</strong><div class="small text-muted">Valid till {{ card.valid_until.strftime('%d %b %Y') }}</div></div>
-    <a class="btn btn-sm btn-em" href="{{ url_for(card_pdf, **pdf_args) }}" target="_blank" rel="noopener"><i class="bi bi-download"></i> View / print</a></div>
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h2 class="mb-0">ID card</h2>
+      {% if card %}<div class="small text-muted">{{ card.card_no }} · Valid till {{ card.valid_until.strftime('%d %b %Y') }}</div>{% endif %}
+    </div>
+    {% if card %}
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-sm btn-em" href="{{ url_for(card_pdf, v=card_version, **pdf_args) }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> View / print</a>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for(card_pdf, download=1, v=card_version, **pdf_args) }}"><i class="bi bi-download"></i> Download PDF</a>
+    </div>
+    {% endif %}
+  </div>
+  {% if card %}
+  <style>
+    .em-id-preview {
+      max-width: 280px;
+      margin: 0 auto;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid #d5dbe3;
+      box-shadow: 0 8px 24px rgba(20, 27, 36, .08);
+      font-size: 12px;
+      position: relative;
+    }
+    .em-id-top {
+      background: #6b1d2f;
+      border-top: 4px solid #4f1321;
+      color: #fff;
+      text-align: center;
+      padding: 10px 10px 8px;
+    }
+    .em-id-top strong { display: block; font-size: 13px; letter-spacing: .04em; line-height: 1.2; }
+    .em-id-top span { display: block; font-size: 10.5px; color: #efe1de; margin-top: 2px; }
+    .em-id-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 14px 10px;
+      background: linear-gradient(155deg, #efe1de 0%, #ffffff 55%, #e2c7c2 100%);
+    }
+    .em-id-seal {
+      width: 74px;
+      height: 74px;
+      border-radius: 999px;
+      border: 3px dashed #6b1d2f;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px;
+      flex-shrink: 0;
+    }
+    .em-id-seal small { font-size: 9px; font-weight: 700; color: #6b1d2f; letter-spacing: .06em; }
+    .em-id-seal strong { font-size: 12px; color: #141b24; line-height: 1.15; word-break: break-word; }
+    .em-id-photo-wrap {
+      width: 96px;
+      height: 112px;
+      background: #6b1d2f;
+      padding: 3px;
+      clip-path: polygon(50% 0%, 100% 24%, 100% 76%, 50% 100%, 0% 76%, 0% 24%);
+      flex-shrink: 0;
+    }
+    .em-id-photo-inner {
+      width: 100%;
+      height: 100%;
+      background: #efe1de;
+      clip-path: polygon(50% 0%, 100% 24%, 100% 76%, 50% 100%, 0% 76%, 0% 24%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      color: #6b1d2f;
+      font-weight: 700;
+      font-size: 22px;
+    }
+    .em-id-photo-inner img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+    .em-id-code {
+      display: inline-block;
+      background: #efe1de;
+      color: #6b1d2f;
+      font-weight: 700;
+      font-size: 10.5px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin: 0 14px 8px auto;
+    }
+    .em-id-body {
+      padding: 4px 14px 12px 18px;
+      border-left: 4px solid #d87c74;
+      margin-left: 12px;
+    }
+    .em-id-field { margin-bottom: 6px; }
+    .em-id-field:last-child { margin-bottom: 0; }
+    .em-id-field small { display: block; color: #5b6472; font-size: 10px; line-height: 1.2; }
+    .em-id-field strong { display: block; color: #141b24; font-size: 12.5px; line-height: 1.25; }
+    .em-id-foot {
+      background: #6b1d2f;
+      color: #fff;
+      text-align: center;
+      padding: 7px 10px;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+  </style>
+  {% set inst = student.branch.institute if student.branch else None %}
+  {% set mobile = student.phone or student.guardian_phone %}
+  <div class="em-id-preview">
+    <div class="em-id-top">
+      <strong>{{ (inst.name if inst else institute_name)|upper }}</strong>
+      <span>{{ (inst.tagline if inst and inst.tagline else (student.branch.name if student.branch else '')) }}</span>
+    </div>
+    <div class="em-id-hero">
+      <div class="em-id-seal">
+        <small>GRADE</small>
+        <strong>{{ student.class_name }}</strong>
+      </div>
+      <div class="em-id-photo-wrap">
+        <div class="em-id-photo-inner">
+          {% if card_photo_url %}
+            <img src="{{ card_photo_url }}" alt="{{ student.full_name }}">
+          {% else %}
+            {{ student.full_name[:2]|upper }}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="d-flex justify-content-end">
+      <span class="em-id-code">ID: {{ student.student_code }}</span>
+    </div>
+    <div class="em-id-body">
+      <div class="em-id-field"><small>Name:</small><strong>{{ student.full_name }}</strong></div>
+      {% if student.father_name %}<div class="em-id-field"><small>Father Name:</small><strong>{{ student.father_name }}</strong></div>{% endif %}
+      {% if student.dob %}<div class="em-id-field"><small>Date of Birth:</small><strong>{{ student.dob.strftime('%d/%m/%Y') }}</strong></div>{% endif %}
+      {% if mobile %}<div class="em-id-field"><small>Mobile No.:</small><strong>{{ mobile }}</strong></div>{% endif %}
+    </div>
+    <div class="em-id-foot">
+      <div>{{ [student.branch.address, student.branch.city]|select|join(', ') or student.branch.name }}</div>
+      {% set contact = student.branch.phone or (inst.phone if inst else '') %}
+      <div><strong>{% if contact %}Contact: {{ contact }}{% else %}Valid till {{ card.valid_until.strftime('%d %b %Y') }}{% endif %}</strong></div>
+    </div>
+  </div>
   {% else %}<p class="text-muted mb-0">No ID card has been issued yet. Ask the office.</p>{% endif %}
 </div>
 

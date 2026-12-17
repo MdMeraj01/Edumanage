@@ -141,12 +141,25 @@ def child_homework_detail(student_id, hw_id):
 def child_documents(student_id):
     from app.services import library_service, certificate_service, idcard_service
     child = _my_child(student_id)
+    card = idcard_service.active_card("student", child.id)
     return render_template("documents/portal.html", student=child, own=False,
                            docs=library_service.docs_for_student_side({child.branch_id}),
                            certs=certificate_service.student_certificates(child),
-                           card=idcard_service.active_card("student", child.id),
+                           card=card,
+                           card_version=idcard_service.card_version(card, child) if card else "",
+                           card_photo_url=url_for("parent.child_id_card_photo", student_id=child.id, v=child.photo) if child.photo else None,
                            cert_pdf="parent.child_certificate_pdf", card_pdf="parent.child_id_card_pdf",
                            pdf_args={"student_id": child.id}, type_label=certificate_service.type_label)
+
+
+@bp.route("/child/<int:student_id>/documents/id-card-photo")
+@role_required("parent")
+def child_id_card_photo(student_id):
+    from app.utils.file_upload import send_private
+    child = _my_child(student_id)
+    if not child.photo:
+        abort(404)
+    return send_private("students", child.photo, no_cache=True)
 
 
 @bp.route("/child/<int:student_id>/documents/certificate/<int:cert_id>.pdf")

@@ -1,5 +1,5 @@
 /* Service worker: installable app, offline page, fast static files, and push notifications with the app-icon badge. */
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC = "static-" + VERSION;
 const OFFLINE_URL = "/offline";
 
@@ -25,9 +25,14 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Dynamic documents, PDFs and private photos must always come fresh from the server.
+  if (url.pathname.endsWith(".pdf") || url.pathname.includes("/documents") || url.pathname.startsWith("/id-cards") || url.pathname.endsWith("/photo")) {
+    return;
+  }
+
   // Pages are never cached (they hold private data). Offline, show a friendly page instead of the browser error.
   if (req.mode === "navigate") {
-    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
+    event.respondWith(fetch(req, { cache: "no-store" }).catch(() => caches.match(OFFLINE_URL)));
     return;
   }
   // Styles, scripts and icons: prefer fresh network copy so updates take effect immediately, fall back to cache offline.

@@ -366,3 +366,93 @@ def test_document_center_lists_uploaded_papers(client):
     assert b"aadhaar.pdf" not in client.get("/documents/papers?kind=teacher").data
     tc = user_client(client, "teacher", "tina", teacher=mk_teacher(main))
     assert tc.get("/documents/papers").status_code == 403
+
+
+def test_student_id_card_updates_photo_and_bypasses_cache(client):
+    from PIL import Image
+    main = main_branch()
+    s1 = mk_student(main, "Asha Old")
+    stu_client = user_client(client, "student", "asha_u", student=s1)
+    par_client = parent_client(client, "asha_par", s1)
+    admin(client)
+    issue(client, "student", s1)
+
+    # Initially no photo -> preview shows initials and PDF has no-store cache headers
+    doc_before = stu_client.get("/student/documents").data.decode()
+    assert "Asha Old" in doc_before and "/student/documents/id-card-photo" not in doc_before
+    pdf_before = stu_client.get("/student/documents/id-card.pdf")
+    assert pdf_before.status_code == 200
+    assert "no-store" in pdf_before.headers.get("Cache-Control", "")
+    assert pdf_before.headers.get("Pragma") == "no-cache"
+
+    # Owner edits student details + uploads an RGBA PNG photo
+    buf = io.BytesIO()
+    Image.new("RGBA", (180, 220), (180, 40, 60, 255)).save(buf, "PNG")
+    buf.seek(0)
+    resp = client.post(f"/students/{s1.id}/edit", data={
+        "full_name": "Asha Updated",
+        "dob": s1.dob.isoformat(),
+        "gender": s1.gender,
+        "blood_group": "O+",
+        "phone": "9876501234",
+        "email": "",
+        "class_name": "UKG",
+        "previous_school": "",
+        "address": "Test Street",
+        "city": "Pune",
+        "state": "MH",
+        "pincode": "411001",
+        "father_name": "Ramesh Kumar",
+        "mother_name": "",
+        "guardian_phone": s1.guardian_phone,
+        "guardian_email": "",
+        "photo": (buf, "avatar.png"),
+        "notes": "",
+    }, content_type="multipart/form-data", follow_redirects=False)
+    assert resp.status_code == 302
+    db.session.refresh(s1)
+    assert s1.photo and s1.full_name == "Asha Updated"
+
+    # Student portal immediately shows updated live ID card + cache-busted photo & PDF URLs
+    doc_after = stu_client.get("/student/documents").data.decode()
+    assert "Asha Updated" in doc_after and "Ramesh Kumar" in doc_after and "UKG" in doc_after
+    assert f"/student/documents/id-card-photo?v={s1.photo}" in doc_after
+    assert f"/student/documents/id-card.pdf?v=" in doc_after
+    assert stu_client.get(f"/student/documents/id-card-photo?v={s1.photo}").status_code == 200
+
+    # Student PDF embeds an image XObject and updated text, and parent routes also work
+    import base64, re, zlib
+    def pdf_text_blobs(raw):
+        chunks = [raw]
+        for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):
+            body = m.group(1).strip()
+            try:
+                if body.endswith(b"~>") and not body.startswith(b"<~"):
+                    body = b"<~" + body
+                chunks.append(zlib.decompress(base64.a85decode(body, adobe=True)))
+                continue
+            except Exception:
+                pass
+            try:
+                chunks.append(zlib.decompress(m.group(1)))
+            except Exception:
+                pass
+        return b"\n".join(chunks)
+
+    pdf_after = stu_client.get("/student/documents/id-card.pdf")
+    assert pdf_after.status_code == 200 and b"/Subtype /Image" in pdf_after.data
+    unpacked = pdf_text_blobs(pdf_after.data)
+    assert b"Asha Updated" in unpacked and b"Ramesh Kumar" in unpacked and b"UKG" in unpacked
+    assert par_client.get(f"/parent/child/{s1.id}/documents/id-card-photo").status_code == 200
+    assert b"/Subtype /Image" in par_client.get(f"/parent/child/{s1.id}/documents/id-card.pdf").data
+
+    # Simulate ephemeral filesystem wipe (like Render sleep/deploy): remove disk file, verify DB restores it
+    disk_path = os.path.join(client.application.config["UPLOAD_FOLDER"], "students", s1.photo)
+    os.remove(disk_path)
+    assert not os.path.exists(disk_path)
+    restored_photo = stu_client.get("/student/documents/id-card-photo")
+    assert restored_photo.status_code == 200 and os.path.exists(disk_path)
+    restored_photo.close()
+    os.remove(disk_path)
+    restored_pdf = stu_client.get("/student/documents/id-card.pdf")
+    assert restored_pdf.status_code == 200 and b"/Subtype /Image" in restored_pdf.data and os.path.exists(disk_path)

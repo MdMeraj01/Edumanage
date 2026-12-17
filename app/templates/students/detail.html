@@ -5,7 +5,7 @@
 {% set can_edit = current_user.has_permission('students.edit') %}
 <div class="page-head">
   <div class="d-flex align-items-center gap-3">
-    {{ m.avatar(url_for('students.photo', student_id=s.id) if s.photo else None, s.full_name, 64) }}
+    {{ m.avatar(url_for('students.photo', student_id=s.id, v=s.photo) if s.photo else None, s.full_name, 64) }}
     <div>
       <h1>{{ s.full_name }}</h1>
       <div class="text-muted small mt-1">{{ s.student_code }} · {{ s.class_name }} · {{ s.branch.name }} · {{ m.status_pill(s.status) }}</div>

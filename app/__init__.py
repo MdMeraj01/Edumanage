@@ -99,6 +99,8 @@ def _register_blueprints(app):
         """Public images only (institute logo). Private uploads get permission-checked routes later."""
         if folder not in PUBLIC_MEDIA_FOLDERS:
             abort(404)
+        from app.utils.file_upload import resolve_upload_path
+        resolve_upload_path(folder, filename)
         resp = send_from_directory(os.path.join(app.config["UPLOAD_FOLDER"], folder), filename)
         resp.headers.setdefault("Cache-Control", "public, max-age=3600")
         return resp

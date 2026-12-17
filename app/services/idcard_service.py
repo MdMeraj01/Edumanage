@@ -41,11 +41,27 @@ def person_info(kind, p):
         line = p.specialization or "Teacher"
     else:
         line = p.designation
-    photo = os.path.join(current_app.config["UPLOAD_FOLDER"], cfg["folder"], p.photo) if p.photo else None
+    from app.utils.file_upload import resolve_upload_path
+    photo = resolve_upload_path(cfg["folder"], p.photo) if p.photo else None
     return {"kind": kind, "role": cfg["label"], "name": p.full_name, "code": getattr(p, cfg["code"]), "line": line,
             "dob": p.dob, "phone": p.phone or getattr(p, "guardian_phone", None), "blood_group": getattr(p, "blood_group", None),
             "father_name": getattr(p, "father_name", None), "mother_name": getattr(p, "mother_name", None),
-            "address": p.address, "branch": p.branch, "photo_path": photo if photo and os.path.exists(photo) else None}
+            "address": p.address, "branch": p.branch, "photo_path": photo}
+
+
+def card_version(card, person=None, inst=None):
+    """Cache-busting token that changes whenever card, person details/photo, or institute logo updates."""
+    if not card:
+        return "0"
+    if person is None:
+        person = get_person(card.person_kind, card.person_id)
+    if inst is None:
+        from app.models import Institute
+        inst = Institute.query.first()
+    p_ts = int(person.updated_at.timestamp()) if person and getattr(person, "updated_at", None) else 0
+    p_photo = (getattr(person, "photo", None) or "")[:8]
+    i_ts = int(inst.updated_at.timestamp()) if inst and getattr(inst, "updated_at", None) else 0
+    return f"{card.id}-{p_ts}-{p_photo}-{i_ts}"
 
 
 def active_card(kind, person_id):

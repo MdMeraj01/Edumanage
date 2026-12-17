@@ -28,6 +28,7 @@ from .website import (SitePage, SitePost, WebCourse, WebFaculty, Achiever, Testi
 from .push import PushSubscription, ReminderSent
 from .homework import Homework, HomeworkCheck, StudyMaterial, CHECK_STATUSES, MATERIAL_KINDS
 from .fee import FeeDue, Payment, PaymentAllocation, Refund, PAYMENT_MODES, CASHLESS, PAY_STYLES
+from .uploaded_file import UploadedFile
 
 __all__ = [
     "Permission", "role_permissions", "Role", "ALL_ROLES",
@@ -51,4 +52,5 @@ __all__ = [
     "LIBRARY_CATEGORIES", "LIBRARY_AUDIENCES",
     "Homework", "HomeworkCheck", "StudyMaterial", "CHECK_STATUSES", "MATERIAL_KINDS",
     "FeeDue", "Payment", "PaymentAllocation", "Refund", "PAYMENT_MODES", "CASHLESS", "PAY_STYLES",
+    "UploadedFile",
 ]

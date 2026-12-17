@@ -132,12 +132,25 @@ def materials():
 def documents():
     from app.services import library_service, certificate_service, idcard_service
     me = Student.query.filter_by(user_id=current_user.id).first()
+    card = idcard_service.active_card("student", me.id) if me else None
     return render_template("documents/portal.html", student=me, own=True,
                            docs=library_service.docs_for_student_side({me.branch_id}) if me else [],
                            certs=certificate_service.student_certificates(me) if me else [],
-                           card=idcard_service.active_card("student", me.id) if me else None,
+                           card=card,
+                           card_version=idcard_service.card_version(card, me) if card else "",
+                           card_photo_url=url_for("student.id_card_photo", v=me.photo) if (me and me.photo) else None,
                            cert_pdf="student.certificate_pdf", card_pdf="student.id_card_pdf", pdf_args={},
                            type_label=certificate_service.type_label)
+
+
+@bp.route("/documents/id-card-photo")
+@role_required("student")
+def id_card_photo():
+    from app.utils.file_upload import send_private
+    me = Student.query.filter_by(user_id=current_user.id).first()
+    if not me or not me.photo:
+        abort(404)
+    return send_private("students", me.photo, no_cache=True)
 
 
 @bp.route("/documents/certificate/<int:cert_id>.pdf")

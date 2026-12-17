@@ -41,7 +41,7 @@
         {% else %}<span class="badge text-bg-secondary">Not issued</span>{% endif %}</td>
       <td class="actions text-end">
         {% if card %}
-          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('id_cards.card_pdf', card_id=card.id) }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print</a>
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('id_cards.card_pdf', card_id=card.id, v=card_versions.get(p.id, card.id)) }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print</a>
           {% if current_user.has_permission('id_cards.create') %}
           <div class="dropdown d-inline">
             <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More</button>

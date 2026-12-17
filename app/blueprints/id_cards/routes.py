@@ -56,9 +56,11 @@ def index():
         rows = scope_to_branch(db.session.query(Student.class_name).distinct(), Student).order_by(Student.class_name).all()
         classes = [r[0] for r in rows]
     args = {k: v for k, v in request.args.items() if k != "page" and v}
+    cards = svc.cards_map(kind, [p.id for p in page.items])
+    card_versions = {p.id: svc.card_version(cards[p.id], p) for p in page.items if p.id in cards}
     return render_template("id_cards/index.html", page=page, kind=kind, kinds=svc.KINDS, q=q, class_name=class_name,
                            status=status, classes=classes, branch_id=branch_id, args=args,
-                           cards=svc.cards_map(kind, [p.id for p in page.items]), valid=svc.card_is_valid,
+                           cards=cards, card_versions=card_versions, valid=svc.card_is_valid,
                            branches=Branch.query.order_by(Branch.name).all() if current_user.is_owner else [],
                            code_of=lambda p: getattr(p, svc.KINDS[kind]["code"]),
                            line_of=lambda p: p.class_name if kind == "student" else (

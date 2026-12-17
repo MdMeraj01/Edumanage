@@ -76,9 +76,8 @@ def wrap(text, font, size, width, max_lines):
 
 def _logo_path(inst):
     if inst and inst.logo:
-        p = os.path.join(current_app.config["UPLOAD_FOLDER"], "institute", os.path.basename(inst.logo))
-        if os.path.exists(p):
-            return p
+        from app.utils.file_upload import resolve_upload_path
+        return resolve_upload_path("institute", inst.logo)
     return None
 
 
@@ -109,25 +108,34 @@ def _draw_hex_photo(c, path, cx, cy, rw, rh, name, theme):
     drew = False
     if path:
         try:
-            from PIL import Image
+            from PIL import Image, ImageOps
             from reportlab.lib.utils import ImageReader
-            im = Image.open(path).convert("RGB")
-            iw, ih = im.size
-            want = w / h
-            if iw / ih > want:
-                nw = int(ih * want)
-                im = im.crop(((iw - nw) // 2, 0, (iw - nw) // 2 + nw, ih))
-            else:
-                nh = int(iw / want)
-                top = int((ih - nh) * 0.2)
-                im = im.crop((0, top, iw, top + nh))
-            im.thumbnail((440, 520))
-            buf = io.BytesIO()
-            im.save(buf, "JPEG", quality=90)
-            buf.seek(0)
+            with Image.open(path) as raw:
+                im = ImageOps.exif_transpose(raw)
+                if im.mode in ("RGBA", "LA", "P"):
+                    rgba = im.convert("RGBA")
+                    bg = Image.new("RGB", rgba.size, (255, 255, 255))
+                    bg.paste(rgba, mask=rgba.split()[3])
+                    im = bg
+                else:
+                    im = im.convert("RGB")
+                iw, ih = im.size
+                want = w / h
+                if iw / ih > want:
+                    nw = max(1, int(ih * want))
+                    im = im.crop(((iw - nw) // 2, 0, (iw - nw) // 2 + nw, ih))
+                else:
+                    nh = max(1, int(iw / want))
+                    top = int((ih - nh) * 0.2)
+                    im = im.crop((0, top, iw, top + nh))
+                im.thumbnail((440, 520))
+                buf = io.BytesIO()
+                im.save(buf, "JPEG", quality=90)
+                buf.seek(0)
             c.drawImage(ImageReader(buf), x, y, w, h)
             drew = True
         except Exception:
+            current_app.logger.warning("Failed to draw ID card photo from %s", path, exc_info=True)
             drew = False
 
     if not drew:
