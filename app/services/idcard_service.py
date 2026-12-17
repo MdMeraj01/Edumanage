@@ -44,6 +44,7 @@ def person_info(kind, p):
     photo = os.path.join(current_app.config["UPLOAD_FOLDER"], cfg["folder"], p.photo) if p.photo else None
     return {"kind": kind, "role": cfg["label"], "name": p.full_name, "code": getattr(p, cfg["code"]), "line": line,
             "dob": p.dob, "phone": p.phone or getattr(p, "guardian_phone", None), "blood_group": getattr(p, "blood_group", None),
+            "father_name": getattr(p, "father_name", None), "mother_name": getattr(p, "mother_name", None),
             "address": p.address, "branch": p.branch, "photo_path": photo if photo and os.path.exists(photo) else None}
 
 

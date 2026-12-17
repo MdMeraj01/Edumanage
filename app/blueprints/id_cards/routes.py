@@ -107,7 +107,7 @@ def close(card_id):
 @bp.route("/bulk", methods=["POST"])
 @guard("id_cards.create")
 def bulk():
-    """Print the chosen people on A4 sheets (10 cards a page). Anyone without an active card gets one."""
+    """Print the chosen people on A4 sheets (9 cards a page). Anyone without an active card gets one."""
     kind = request.form.get("kind", "student")
     if kind not in svc.KINDS:
         abort(404)
