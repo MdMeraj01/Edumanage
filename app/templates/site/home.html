@@ -4,7 +4,7 @@
 <section class="hero">
   <div class="container hero-grid">
     <div class="hero-copy">
-      {% if site.s.badge_text %}<span class="pill"><span class="pill-dot" aria-hidden="true"></span>{{ site.s.badge_text }}</span>{% endif %}
+      {% if site.s.badge_text %}<div class="hero-kicker"><span class="kicker-rule" aria-hidden="true"></span><span>{{ site.s.badge_text }}</span></div>{% endif %}
       <h1>{{ site.s.hero_title }}</h1>
       <p class="lead">{{ site.s.hero_subtitle }}</p>
       <div class="hero-cta">
@@ -14,28 +14,32 @@
       {% if site.hours or (site.reviews and site.reviews.count) or (site.branches|length > 1) or site.phone %}
       <div class="hero-meta">
         {% if site.reviews and site.reviews.count %}
-        <span><strong class="hero-star">{{ icon('star', 14) }} {{ '%.1f'|format(site.reviews.avg) }}/5</strong> from {{ site.reviews.count }} review{{ 's' if site.reviews.count != 1 else '' }}</span>
+        <span><strong class="hero-star">{{ icon('star', 15) }} {{ '%.1f'|format(site.reviews.avg) }}/5</strong> ({{ site.reviews.count }} review{{ 's' if site.reviews.count != 1 else '' }})</span>
         {% endif %}
         {% if site.branches|length > 1 %}
         <span>{{ site.branches|length }} branches</span>
         {% endif %}
         {% if site.hours %}
-        <span>{{ icon('clock', 14) }} {{ site.hours }}</span>
+        <span>{{ icon('clock', 15) }} {{ site.hours }}</span>
         {% endif %}
         {% if site.phone %}
-        <span>{{ icon('phone', 14) }} <a href="{{ site.phone_href }}">{{ site.phone }}</a></span>
+        <span>{{ icon('phone', 15) }} <a href="{{ site.phone_href }}">{{ site.phone }}</a></span>
         {% endif %}
       </div>
       {% endif %}
     </div>
     <div class="hero-media">
-      <div class="hero-img">{% if site.hero_image %}<img src="{{ site.hero_image }}" alt="{{ site.name }}" width="800" height="600" fetchpriority="high">{% else %}<div class="hero-art"><span class="hero-art-badge">{{ site.name[:1]|upper }}</span></div>{% endif %}</div>
-      {% if site.address or site.phone %}
-      <div class="hero-caption">
-        <div class="hero-cap-title">{{ site.name }}</div>
-        {% if site.address %}<div class="hero-cap-sub">{{ icon('pin', 14) }} <span>{{ site.address|truncate(68, True, '…') }}</span></div>{% endif %}
+      <div class="hero-frame">
+        <div class="hero-img">
+          <img src="{{ site.hero_image or url_for('static', filename='img/hero-bg.jpg') }}" alt="{{ site.name }}" width="800" height="600" fetchpriority="high">
+        </div>
+        {% if site.address or site.phone %}
+        <div class="hero-caption">
+          <div class="hero-cap-title">{{ site.name }}</div>
+          {% if site.address %}<div class="hero-cap-sub">{{ icon('pin', 14) }} <span>{{ site.address|truncate(72, True, '…') }}</span></div>{% endif %}
+        </div>
+        {% endif %}
       </div>
-      {% endif %}
     </div>
   </div>
 </section>
@@ -48,7 +52,7 @@
 </div></section>{% endif %}
 
 {% if achievers %}<section class="section honor-band"><div class="container">
-  {{ m.section_head('Hall of Fame', 'Consistent ranks & board results', '', '/results', 'See all results') }}
+  {{ m.section_head('Hall of fame', 'Consistent ranks and board results', '', '/results', 'See all results') }}
   <div class="grid">{% for a in achievers %}{{ m.achiever_card(a) }}{% endfor %}</div>
 </div></section>{% endif %}
 
@@ -58,7 +62,7 @@
 </div></section>{% endif %}
 
 {% if testimonials %}<section class="section soft"><div class="container">
-  {{ m.section_head('Parent & Student Voice', 'Trusted by families', '', '/reviews', 'All reviews') }}
+  {{ m.section_head('Parent & student voice', 'Trusted by families', '', '/reviews', 'All reviews') }}
   <div class="rating-banner rv">
     <div class="rating-banner-score">
       <strong>{{ '%.1f'|format(site.reviews.avg) }}<span> / 5</span></strong>
@@ -73,22 +77,22 @@
 </div></section>{% endif %}
 
 {% if gallery_photos %}<section class="section"><div class="container">
-  {{ m.section_head('Campus Life', 'Inside ' ~ site.name, '', '/gallery', 'Open gallery') }}
+  {{ m.section_head('Campus life', 'Inside ' ~ site.name, '', '/gallery', 'Open gallery') }}
   <div class="photos">{% for p, album in gallery_photos %}<a href="{{ img(p.filename) }}" data-lightbox data-caption="{{ p.caption or album.title }}"><img src="{{ img(p.filename) }}" alt="{{ p.caption or album.title }}" loading="lazy" width="300" height="300"></a>{% endfor %}</div>
 </div></section>{% endif %}
 
 {% if news %}<section class="section soft"><div class="container">
-  {{ m.section_head('Updates & Events', 'What is happening', '', '/news', 'All news') }}
+  {{ m.section_head('Updates & events', 'What is happening', '', '/news', 'All news') }}
   <div class="grid">{% for p in news %}{{ m.post_card(p) }}{% endfor %}</div>
 </div></section>{% endif %}
 
 {% if faqs %}<section class="section"><div class="container">
   <div class="faq-split">
     <div class="faq-side">
-      <span class="eyebrow">FAQs</span>
-      <h2>Questions parents ask</h2>
-      <p class="lead" style="font-size:1.02rem">Clear answers on batches, demo classes, fees and parent updates.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem">
+      <span class="eyebrow">Questions & answers</span>
+      <h2>What parents ask</h2>
+      <p class="lead faq-lead">Clear answers on batches, demo classes, fees and parent updates.</p>
+      <div class="faq-actions">
         <a class="btn btn-sm" href="{{ url_for('enquire.public_form') }}">Ask admission desk</a>
         <a class="btn btn-sm btn-ghost" href="/faq">More FAQs {{ icon('arrow', 15) }}</a>
       </div>

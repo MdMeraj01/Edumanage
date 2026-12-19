@@ -21,7 +21,7 @@
   <div class="avatar">{% if f.photo %}<img src="{{ img(f.photo) }}" alt="{{ f.name }}" loading="lazy" width="108" height="108">{% else %}{{ initials(f.name) }}{% endif %}</div>
   <h3>{{ f.name }}</h3>
   {% if f.role_title %}<div class="role">{{ f.role_title }}</div>{% endif %}
-  {% if f.bio %}<p style="margin-top:.55rem">{{ f.bio }}</p>{% endif %}
+  {% if f.bio %}<p class="person-bio">{{ f.bio }}</p>{% endif %}
   {% if f.qualification or f.experience %}
   <div class="person-meta">
     {% if f.qualification %}<span>{{ f.qualification }}</span>{% endif %}
@@ -34,10 +34,10 @@
 {% macro achiever_card(a) %}
 <div class="card achiever rv">
   <div class="avatar">{% if a.photo %}<img src="{{ img(a.photo) }}" alt="{{ a.name }}" loading="lazy" width="108" height="108">{% else %}{{ initials(a.name) }}{% endif %}</div>
-  {% if a.headline %}<div class="chip gold" style="align-self:center;margin:.15rem 0 .25rem">{{ a.headline }}</div>{% endif %}
+  {% if a.headline %}<div class="chip gold achiever-chip">{{ a.headline }}</div>{% endif %}
   <h3>{{ a.name }}</h3>
   {% if a.detail %}<p>{{ a.detail }}</p>{% endif %}
-  <div class="meta" style="margin-top:auto;padding-top:.5rem">{{ [a.course_name, a.year]|select|join(' · ') }}</div>
+  <div class="meta achiever-meta">{{ [a.course_name, a.year]|select|join(' · ') }}</div>
 </div>
 {% endmacro %}
 
@@ -84,7 +84,7 @@
 {% endmacro %}
 
 {% macro page_head(title, crumb, text='', parent_url='', parent_label='') %}
-<section class="page-hero"><div class="container"><div class="crumbs"><a href="/">Home</a> / {% if parent_url %}<a href="{{ parent_url }}">{{ parent_label }}</a> / {% endif %}{{ crumb }}</div><h1 style="font-size:clamp(1.85rem,4vw,2.7rem)">{{ title }}</h1>{% if text %}<p class="lead" style="margin:0;max-width:44rem">{{ text }}</p>{% endif %}</div></section>
+<section class="page-hero"><div class="container"><div class="crumbs"><a href="/">Home</a> / {% if parent_url %}<a href="{{ parent_url }}">{{ parent_label }}</a> / {% endif %}{{ crumb }}</div><h1 class="page-h1">{{ title }}</h1>{% if text %}<p class="lead page-lead">{{ text }}</p>{% endif %}</div></section>
 {% endmacro %}
 
 {% macro empty(text) %}<div class="empty"><p>{{ text }}</p><a class="btn" href="{{ url_for('enquire.public_form') }}">Send an enquiry</a></div>{% endmacro %}
