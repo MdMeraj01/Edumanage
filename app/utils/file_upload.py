@@ -82,44 +82,61 @@ def _has_real_transparency(img):
 
 
 def compress_image_bytes(img, max_px=600, target_kb=120):
-    """Resize and adaptively compress a PIL Image down to target KB while preserving real PNG alpha."""
+    """Resize and convert any image rapidly to compressed WebP while preserving real transparency."""
     img = ImageOps.exif_transpose(img)
     resample = getattr(Image, "Resampling", Image).LANCZOS
     img.thumbnail((max_px, max_px), resample)
-    if _has_real_transparency(img):
-        rgba = img.convert("RGBA")
-        buf = io.BytesIO()
-        rgba.save(buf, "PNG", optimize=True)
-        raw = buf.getvalue()
-        if len(raw) > target_kb * 2048:
-            pal = rgba.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
-            buf2 = io.BytesIO()
-            pal.save(buf2, "PNG", optimize=True)
-            if len(buf2.getvalue()) < len(raw):
-                raw = buf2.getvalue()
-        return "png", raw
-
-    rgb = img.convert("RGB")
+    out_img = img.convert("RGBA") if _has_real_transparency(img) else img.convert("RGB")
     raw = b""
-    for q in (84, 76, 68, 58, 48):
+    for q in (80, 68, 56):
         buf = io.BytesIO()
-        rgb.save(buf, "JPEG", quality=q, optimize=True, progressive=True)
+        out_img.save(buf, "WEBP", quality=q, method=4)
         raw = buf.getvalue()
         if len(raw) <= target_kb * 1024:
             break
-    return "jpg", raw
+    return "webp", raw
 
 
-def persist_upload_bytes(folder, filename, raw):
-    """Write image bytes locally and upload to Cloudinary (falling back to DB blob only if Cloudinary isn't active)."""
+def store_upload_remote_or_local(folder, filename, raw):
+    """Write image locally and upload to Cloudinary without touching SQLAlchemy db.session (thread-safe)."""
     target_dir = os.path.join(current_app.config["UPLOAD_FOLDER"], folder)
     os.makedirs(target_dir, exist_ok=True)
     with open(os.path.join(target_dir, filename), "wb") as fh:
         fh.write(raw)
     from app.utils import cloudinary_store
-    if cloudinary_store.upload_image(folder, filename, raw):
+    return bool(cloudinary_store.upload_image(folder, filename, raw))
+
+
+def persist_upload_bytes(folder, filename, raw):
+    """Write image bytes locally and upload to Cloudinary (falling back to DB blob only if Cloudinary isn't active)."""
+    if store_upload_remote_or_local(folder, filename, raw):
         return
     _store_upload_blob(folder, filename, raw)
+
+
+def pdf_image_source(folder, filename):
+    """Return a filesystem path or seekable PNG/JPEG BytesIO suitable for ReportLab."""
+    if not filename:
+        return None
+    path = resolve_upload_path(folder, filename)
+    if not path:
+        return None
+    ext = os.path.basename(path).rsplit(".", 1)[-1].lower() if "." in path else ""
+    if ext in ("png", "jpg", "jpeg"):
+        return path
+    try:
+        with Image.open(path) as src:
+            im = ImageOps.exif_transpose(src)
+            buf = io.BytesIO()
+            if _has_real_transparency(im):
+                im.convert("RGBA").save(buf, "PNG")
+            else:
+                im.convert("RGB").save(buf, "JPEG", quality=90)
+            buf.seek(0)
+            return buf
+    except Exception:
+        current_app.logger.debug("Could not decode PDF image %s/%s", folder, filename, exc_info=True)
+        return None
 
 
 def save_image(file_storage, folder, max_px=600, max_bytes=10 * 1024 * 1024, target_kb=120):

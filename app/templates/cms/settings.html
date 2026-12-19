@@ -1,5 +1,5 @@
 {% extends "base/admin_base.html" %}
-{% from "cms/_widget.html" import widget %}
+{% from "cms/_widget.html" import widget with context %}
 {% block page_title %}Website settings{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Website settings</h1></div><a class="btn btn-outline-secondary" href="{{ url_for('cms.index') }}">Back</a></div>

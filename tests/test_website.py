@@ -209,9 +209,9 @@ def test_settings_pictures_upload_replace_remove_and_validate(client):
     boss = owner(client)
     settings_post(boss, hero_image=png(3000, 2000, name="hero.png"))
     name = get_setting("hero_image")
-    assert name and name.endswith(".jpg")                                    # re-encoded, never the user's own file name
-    on_disk = Image.open(os.path.join(upload_dir(client), name))
-    assert max(on_disk.size) == 1600                                         # shrunk
+    assert name and name.endswith(".webp")                                   # re-encoded to WebP, never the user's own file name
+    with Image.open(os.path.join(upload_dir(client), name)) as on_disk:
+        assert max(on_disk.size) == 1600                                     # shrunk
     assert f"/site-media/{name}" in anon(client).get("/").data.decode()
     settings_post(boss, hero_image=png(50, 50, name="new.png"))
     new_name = get_setting("hero_image")
@@ -230,7 +230,10 @@ def test_settings_pictures_upload_replace_remove_and_validate(client):
 def test_transparent_pictures_stay_png(client):
     boss = owner(client)
     settings_post(boss, og_image=png(40, 40, (10, 20, 30, 0), name="logo.png", mode="RGBA"))
-    assert get_setting("og_image").endswith(".png")
+    og_name = get_setting("og_image")
+    assert og_name.endswith(".webp")
+    with Image.open(os.path.join(upload_dir(client), og_name)) as saved:
+        assert saved.mode == "RGBA" and saved.getchannel("A").getextrema()[0] < 255
 
 
 def test_numbers_manual_and_live(client):
@@ -541,7 +544,7 @@ def test_site_media_is_public_cached_and_cannot_leak_other_files(client):
     name = get_setting("hero_image")
     pub = anon(client)
     r = pub.get(f"/site-media/{name}")
-    assert r.status_code == 200 and r.mimetype == "image/jpeg" and "max-age=31536000" in r.headers["Cache-Control"]
+    assert r.status_code == 200 and r.mimetype == "image/webp" and "max-age=31536000" in r.headers["Cache-Control"]
     assert pub.get("/site-media/nope.jpg").status_code == 404
     assert pub.get("/site-media/..%2Fnot-there").status_code == 404
     folder = client.application.config["UPLOAD_FOLDER"]

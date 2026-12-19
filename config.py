@@ -42,7 +42,7 @@ class BaseConfig:
 
     UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
     GENERATED_FOLDER = os.path.join(BASE_DIR, "generated")
-    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
+    MAX_CONTENT_LENGTH = 32 * 1024 * 1024  # 32 MB (allows up to 30 compressed gallery photos per batch)
 
     # Cloudinary image storage (optional — falls back cleanly to local disk + DB backup when unset)
     CLOUDINARY_URL = os.getenv("CLOUDINARY_URL", "")

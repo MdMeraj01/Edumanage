@@ -76,8 +76,8 @@ def wrap(text, font, size, width, max_lines):
 
 def _logo_path(inst):
     if inst and inst.logo:
-        from app.utils.file_upload import resolve_upload_path
-        return resolve_upload_path("institute", inst.logo)
+        from app.utils.file_upload import pdf_image_source
+        return pdf_image_source("institute", inst.logo)
     return None
 
 

@@ -473,7 +473,7 @@ def test_cloudinary_upload_restore_delete_and_kb_compression(client, app, monkey
     big_buf.seek(0)
     saved_name = file_upload.save_image(FileStorage(big_buf, filename="camera_big.png"), "students")
     saved_path = os.path.join(app.config["UPLOAD_FOLDER"], "students", saved_name)
-    assert saved_name.endswith(".jpg") and os.path.getsize(saved_path) <= 130 * 1024
+    assert saved_name.endswith(".webp") and os.path.getsize(saved_path) <= 130 * 1024
 
     # 2. With Cloudinary enabled, uploads go to Cloudinary (not DB blobs) and restore after disk wipe
     app.config.update(CLOUDINARY_ENABLED=True, CLOUDINARY_CLOUD_NAME="demo_cloud",
@@ -575,3 +575,175 @@ def test_all_certificate_pdf_designs_render_distinctly(client):
         txt = unpack_pdf(pdf.data)
         assert heading in txt, f"{kind} missing heading {heading!r}"
         assert marker in txt, f"{kind} missing marker {marker!r}"
+
+
+def test_all_formats_convert_to_webp_and_render_in_all_pdfs(client, app):
+    from datetime import date
+    from types import SimpleNamespace
+    from PIL import Image
+    from werkzeug.datastructures import FileStorage
+    from app.models import Institute
+    from app.utils import file_upload
+    from app.services import receipt_pdf, marksheet_pdf
+
+    # 1. PNG, JPG, JPEG, WEBP (including RGBA transparency) all convert cleanly to .webp
+    for fmt, ext, mode, color in [
+        ("PNG", "png", "RGB", (20, 90, 180)),
+        ("PNG", "png", "RGBA", (20, 90, 180, 0)),
+        ("JPEG", "jpg", "RGB", (180, 60, 40)),
+        ("JPEG", "jpeg", "RGB", (40, 140, 90)),
+        ("WEBP", "webp", "RGB", (90, 40, 160)),
+    ]:
+        buf = io.BytesIO()
+        Image.new(mode, (240, 240), color).save(buf, fmt)
+        buf.seek(0)
+        saved = file_upload.save_image(FileStorage(buf, filename=f"test.{ext}"), "students")
+        assert saved.endswith(".webp"), (fmt, ext, saved)
+        with Image.open(os.path.join(app.config["UPLOAD_FOLDER"], "students", saved)) as out:
+            if mode == "RGBA":
+                assert out.mode == "RGBA" and out.getchannel("A").getextrema()[0] < 255
+
+    # 2. Institute logo (.webp) and Student photo (.webp) render inside all 4 PDF generators
+    logo_buf = io.BytesIO()
+    Image.new("RGBA", (180, 180), (15, 76, 92, 180)).save(logo_buf, "PNG")
+    logo_buf.seek(0)
+    logo_name = file_upload.save_image(FileStorage(logo_buf, filename="inst.png"), "institute")
+    assert logo_name.endswith(".webp")
+
+    stu_buf = io.BytesIO()
+    Image.new("RGB", (200, 240), (35, 110, 150)).save(stu_buf, "JPEG")
+    stu_buf.seek(0)
+    stu_photo = file_upload.save_image(FileStorage(stu_buf, filename="stu.jpg"), "students")
+    assert stu_photo.endswith(".webp")
+
+    inst = Institute.query.first()
+    inst.logo = logo_name
+    main = main_branch()
+    s1 = mk_student(main, "Zoya Webp")
+    s1.photo = stu_photo
+    db.session.commit()
+
+    admin(client)
+    # ID Card PDF
+    issue(client, "student", s1)
+    card = IdCard.query.order_by(IdCard.id.desc()).first()
+    id_pdf = client.get(f"/id-cards/card/{card.id}.pdf")
+    assert id_pdf.status_code == 200 and id_pdf.data.startswith(b"%PDF")
+
+    # Certificate PDF (bonafide & completion)
+    new_cert(client, s1, "bonafide", purpose="bank")
+    cert = Certificate.query.order_by(Certificate.id.desc()).first()
+    cert_pdf = client.get(f"/certificates/{cert.id}.pdf")
+    assert cert_pdf.status_code == 200 and cert_pdf.data.startswith(b"%PDF")
+
+    # Receipt PDF
+    pay = SimpleNamespace(
+        receipt_no="REC-WEBP-1",
+        paid_on=date.today(),
+        amount=Decimal("1500.00"),
+        refunded_amount=Decimal("0.00"),
+        mode="cash",
+        mode_label="Cash",
+        status="posted",
+        reference="",
+        allocations=[SimpleNamespace(due=SimpleNamespace(label="Tuition Fee"), amount=Decimal("1500.00"))],
+        branch=main,
+        student=s1,
+        receiver=SimpleNamespace(full_name="Admin User"),
+    )
+    rec_bytes = receipt_pdf.build_receipt_pdf(pay, Decimal("0.00"))
+    assert rec_bytes.startswith(b"%PDF")
+
+    # Marksheet PDF
+    exam = SimpleNamespace(
+        name="Unit Test",
+        type_label="Mid Term",
+        exam_date=date.today(),
+        branch=main,
+        session=s1.session,
+    )
+    row = {
+        "student": s1,
+        "subjects": [{
+            "paper": SimpleNamespace(subject_name="Physics", exam_date=date.today()),
+            "max": Decimal("100"),
+            "pass_marks": Decimal("35"),
+            "obtained": Decimal("88"),
+            "absent": False,
+            "grade": "A",
+            "passed": True,
+            "remark": "",
+        }],
+        "max": Decimal("100"),
+        "obtained": Decimal("88"),
+        "percent": Decimal("88.0"),
+        "grade": "A",
+        "passed": True,
+        "rank": 1,
+    }
+    ms_bytes = marksheet_pdf.build_marksheet_pdf(exam, row)
+    assert ms_bytes.startswith(b"%PDF")
+
+
+def test_gallery_30_photos_concurrent_upload_and_limit(client, app):
+    from PIL import Image
+    from app.models import GalleryAlbum, GalleryPhoto
+    from app.services import site_service
+
+    boss = make_user("owner", "galleryboss")
+    with client:
+        login(client, "galleryboss")
+        album = GalleryAlbum(title="Annual Day", slug="annual-day", published=True)
+        db.session.add(album)
+        db.session.commit()
+
+        # Build 30 valid images mixing PNG, JPG, JPEG, WEBP
+        formats = [("PNG", "png"), ("JPEG", "jpg"), ("JPEG", "jpeg"), ("WEBP", "webp")]
+        files_30 = []
+        for idx in range(30):
+            fmt, ext = formats[idx % len(formats)]
+            buf = io.BytesIO()
+            Image.new("RGB", (320, 240), ((idx * 17) % 255, 100, 180)).save(buf, fmt)
+            buf.seek(0)
+            files_30.append((buf, f"pic_{idx}.{ext}"))
+
+        r = client.post(f"/cms/albums/{album.id}/photos", data={"photos": files_30}, content_type="multipart/form-data")
+        assert r.status_code == 302
+        db.session.expire_all()
+        album = db.session.get(GalleryAlbum, album.id)
+        assert len(album.photos) == 30
+        assert all(p.filename.endswith(".webp") for p in album.photos)
+        for p in album.photos:
+            assert os.path.exists(os.path.join(app.config["UPLOAD_FOLDER"], site_service.SITE_FOLDER, p.filename))
+
+        # 31 files in one request is cleanly refused without saving extras
+        files_31 = []
+        for idx in range(31):
+            buf = io.BytesIO()
+            Image.new("RGB", (40, 40), (10, 20, 30)).save(buf, "PNG")
+            buf.seek(0)
+            files_31.append((buf, f"extra_{idx}.png"))
+        r2 = client.post(f"/cms/albums/{album.id}/photos", data={"photos": files_31}, content_type="multipart/form-data")
+        assert r2.status_code == 302
+        assert any("at most 30" in m for m in flashes(client))
+        assert GalleryPhoto.query.filter_by(album_id=album.id).count() == 30
+
+        # Partial batch failure rolls back cleanly leaving zero files in DB or disk for that album
+        album2 = GalleryAlbum(title="Sports Day", slug="sports-day", published=True)
+        db.session.add(album2)
+        db.session.commit()
+        before_files = set(os.listdir(os.path.join(app.config["UPLOAD_FOLDER"], site_service.SITE_FOLDER)))
+        b1, b2 = io.BytesIO(), io.BytesIO()
+        Image.new("RGB", (60, 60), (5, 5, 5)).save(b1, "PNG")
+        Image.new("RGB", (60, 60), (6, 6, 6)).save(b2, "JPEG")
+        b1.seek(0)
+        b2.seek(0)
+        r3 = client.post(
+            f"/cms/albums/{album2.id}/photos",
+            data={"photos": [(b1, "ok1.png"), (b2, "ok2.jpg"), (io.BytesIO(b"corrupted"), "bad.jpg")]},
+            content_type="multipart/form-data",
+        )
+        assert r3.status_code == 302
+        assert GalleryPhoto.query.filter_by(album_id=album2.id).count() == 0
+        after_files = set(os.listdir(os.path.join(app.config["UPLOAD_FOLDER"], site_service.SITE_FOLDER)))
+        assert after_files == before_files

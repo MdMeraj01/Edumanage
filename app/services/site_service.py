@@ -5,11 +5,13 @@
   validated here and rich text is cleaned with `clean_html`, so nothing unsafe can be saved from the CMS.
 - Images go to uploads/site (public) with random names; they are re-encoded, resized and stripped of camera data.
 """
+import io
 import os
 import re
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from types import SimpleNamespace
 from urllib.parse import quote
@@ -40,28 +42,31 @@ def today():
 
 
 # ---------------------------------------------------------------- images
+def _compress_site_bytes(raw_bytes, max_px=1600, target_kb=220):
+    from app.utils.file_upload import compress_image_bytes
+    try:
+        probe = Image.open(io.BytesIO(raw_bytes))
+        probe.verify()
+        with Image.open(io.BytesIO(raw_bytes)) as src:
+            src.load()
+            return compress_image_bytes(src, max_px=max_px, target_kb=target_kb)
+    except Exception:
+        raise ValueError("This file is not a valid picture.")
+
+
 def save_site_image(file_storage, max_px=1600):
-    """Check it is really an image, fix rotation, compress to KB, and store locally + Cloudinary/DB. Returns the file name."""
-    from app.utils.file_upload import compress_image_bytes, persist_upload_bytes
+    """Check it is really an image, fix rotation, compress to WebP KB, and store locally + Cloudinary/DB. Returns the file name."""
+    from app.utils.file_upload import persist_upload_bytes
     name = (file_storage.filename or "").lower()
     if "." not in name or name.rsplit(".", 1)[1] not in IMAGE_EXTS:
         raise ValueError("Upload a PNG, JPG or WEBP picture.")
-    file_storage.stream.seek(0, os.SEEK_END)
-    size = file_storage.stream.tell()
     file_storage.stream.seek(0)
-    if size == 0:
+    raw_in = file_storage.stream.read(MAX_IMAGE_BYTES + 1)
+    if not raw_in:
         raise ValueError("The picture is empty.")
-    if size > MAX_IMAGE_BYTES:
+    if len(raw_in) > MAX_IMAGE_BYTES:
         raise ValueError(f"The picture is too large. Maximum size is {MAX_IMAGE_BYTES // (1024 * 1024)} MB.")
-    try:
-        probe = Image.open(file_storage.stream)
-        probe.verify()
-        file_storage.stream.seek(0)
-        with Image.open(file_storage.stream) as src:
-            src.load()
-            ext, raw = compress_image_bytes(src, max_px=max_px, target_kb=280)
-    except Exception:
-        raise ValueError("This file is not a valid picture.")
+    ext, raw = _compress_site_bytes(raw_in, max_px=max_px)
     filename = f"{uuid.uuid4().hex}.{ext}"
     persist_upload_bytes(SITE_FOLDER, filename, raw)
     return filename
@@ -820,8 +825,31 @@ def list_entities(key):
 
 
 # ---------------------------------------------------------------- gallery photos
+def _read_and_validate_site_bytes(file_storage):
+    name = (file_storage.filename or "").lower()
+    if "." not in name or name.rsplit(".", 1)[1] not in IMAGE_EXTS:
+        raise ValueError("Upload a PNG, JPG or WEBP picture.")
+    file_storage.stream.seek(0)
+    raw_in = file_storage.stream.read(MAX_IMAGE_BYTES + 1)
+    if not raw_in:
+        raise ValueError("The picture is empty.")
+    if len(raw_in) > MAX_IMAGE_BYTES:
+        raise ValueError(f"The picture is too large. Maximum size is {MAX_IMAGE_BYTES // (1024 * 1024)} MB.")
+    return raw_in
+
+
+def _process_site_photo_worker(app, raw_in, max_px=1600):
+    from app.utils.file_upload import store_upload_remote_or_local
+    ext, raw = _compress_site_bytes(raw_in, max_px=max_px, target_kb=200)
+    filename = f"{uuid.uuid4().hex}.{ext}"
+    with app.app_context():
+        uploaded_ok = store_upload_remote_or_local(SITE_FOLDER, filename, raw)
+    return filename, raw, uploaded_ok
+
+
 def add_photos(album, files, user, max_files=30, max_total=300):
-    """Upload several photos to an album. All or nothing."""
+    """Upload several photos to an album concurrently. All or nothing."""
+    from app.utils.file_upload import _store_upload_blob
     files = [f for f in files if has_file(f)]
     if not files:
         raise ValueError("Choose at least one picture.")
@@ -829,18 +857,36 @@ def add_photos(album, files, user, max_files=30, max_total=300):
         raise ValueError(f"Upload at most {max_files} pictures at a time.")
     if len(album.photos) + len(files) > max_total:
         raise ValueError(f"An album can hold {max_total} pictures.")
-    saved = []
+    payloads = [_read_and_validate_site_bytes(f) for f in files]
+    saved, futures = [], []
+    app = current_app._get_current_object()
     try:
-        for f in files:
-            saved.append(save_site_image(f))
+        if len(payloads) == 1:
+            processed = [_process_site_photo_worker(app, payloads[0])]
+        else:
+            workers = min(6, len(payloads))
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="gallery-up") as pool:
+                futures = [pool.submit(_process_site_photo_worker, app, b) for b in payloads]
+                processed = [f.result() for f in futures]
+        for fn, raw, uploaded_ok in processed:
+            saved.append(fn)
+            if not uploaded_ok:
+                _store_upload_blob(SITE_FOLDER, fn, raw)
         start = (max((p.sort_order for p in album.photos), default=0)) + 1
-        for i, fn in enumerate(saved):
-            db.session.add(GalleryPhoto(album_id=album.id, filename=fn, sort_order=start + i))
+        db.session.add_all([
+            GalleryPhoto(album_id=album.id, filename=fn, sort_order=start + i)
+            for i, fn in enumerate(saved)
+        ])
         log_action("cms_photos", "site_albums", album.id, f"{len(saved)} photo(s) added to {album.title}", user=user)
         db.session.commit()
         invalidate_cache()
     except Exception:
         db.session.rollback()
+        for f in futures:
+            if f.done() and not f.cancelled() and f.exception() is None:
+                fn, _, _ = f.result()
+                if fn not in saved:
+                    saved.append(fn)
         for fn in saved:
             delete_site_image(fn)
         raise

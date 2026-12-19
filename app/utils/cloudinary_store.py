@@ -1,10 +1,25 @@
 """Lightweight Cloudinary REST integration (signed upload, fetch fallback, destroy) using `requests`."""
 import hashlib
 import os
+import threading
 import time
 from urllib.parse import urlparse
 import requests
 from flask import current_app
+
+_thread_local = threading.local()
+_ORIG_POST = requests.post
+_ORIG_GET = requests.get
+
+
+def _session():
+    if requests.post is not _ORIG_POST or requests.get is not _ORIG_GET:
+        return requests
+    sess = getattr(_thread_local, "session", None)
+    if sess is None:
+        sess = requests.Session()
+        _thread_local.session = sess
+    return sess
 
 
 def _creds():
@@ -71,7 +86,7 @@ def upload_image(folder, filename, raw_bytes):
     ext = safe.rsplit(".", 1)[-1].lower() if "." in safe else "jpg"
     mime = "image/png" if ext == "png" else ("image/webp" if ext == "webp" else "image/jpeg")
     try:
-        resp = requests.post(
+        resp = _session().post(
             f"https://api.cloudinary.com/v1_1/{cloud}/image/upload",
             data={**sign_params, "api_key": key, "signature": sig},
             files={"file": (safe, raw_bytes, mime)},
@@ -91,7 +106,7 @@ def download_image(folder, filename):
     if not url:
         return None
     try:
-        resp = requests.get(url, timeout=15)
+        resp = _session().get(url, timeout=15)
         if resp.ok and resp.content:
             return resp.content
     except Exception:
@@ -110,7 +125,7 @@ def delete_image(folder, filename):
     sign_params = {"invalidate": "true", "public_id": pid, "timestamp": ts}
     sig = _signature(sign_params, secret)
     try:
-        resp = requests.post(
+        resp = _session().post(
             f"https://api.cloudinary.com/v1_1/{cloud}/image/destroy",
             data={**sign_params, "api_key": key, "signature": sig},
             timeout=15,

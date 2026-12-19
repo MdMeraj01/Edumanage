@@ -30,10 +30,10 @@ def build_receipt_pdf(payment, balance_after):
 
     story = []
     if inst and inst.logo:
-        from app.utils.file_upload import resolve_upload_path
-        path = resolve_upload_path("institute", inst.logo)
-        if path:
-            story.append(Image(path, width=16 * mm, height=16 * mm, kind="proportional", hAlign="CENTER"))
+        from app.utils.file_upload import pdf_image_source
+        src = pdf_image_source("institute", inst.logo)
+        if src:
+            story.append(Image(src, width=16 * mm, height=16 * mm, kind="proportional", hAlign="CENTER"))
     story.append(Paragraph(inst.name if inst else "Institute", h))
     addr = ", ".join(x for x in [branch.name, branch.address, branch.city] if x)
     story.append(Paragraph(addr, ParagraphStyle("c", parent=small, alignment=1)))

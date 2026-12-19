@@ -18,7 +18,7 @@ from reportlab.platypus import Paragraph
 from xml.sax.saxutils import escape
 from app.models import Institute
 from app.services.certificate_service import certificate_text, type_label
-from app.utils.file_upload import resolve_upload_path
+from app.utils.file_upload import pdf_image_source
 from app.utils.qr import public_url, draw_qr
 
 INK = colors.HexColor("#0f4c5c")
@@ -85,7 +85,7 @@ def _fmt_date(val):
 
 def _logo_path(inst):
     if inst and inst.logo:
-        return resolve_upload_path("institute", inst.logo)
+        return pdf_image_source("institute", inst.logo)
     return None
 
 

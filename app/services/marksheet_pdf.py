@@ -3,7 +3,7 @@ import io
 from xml.sax.saxutils import escape
 from app.models import Institute
 from app.services.exam_service import fmt_marks
-from app.utils.file_upload import resolve_upload_path
+from app.utils.file_upload import pdf_image_source
 
 
 def build_marksheet_pdf(exam, row):
@@ -46,10 +46,10 @@ def build_marksheet_pdf(exam, row):
     # Navy institutional header block (logo + name + branch info)
     logo_cell = ""
     if inst and inst.logo:
-        path = resolve_upload_path("institute", inst.logo)
-        if path:
+        src = pdf_image_source("institute", inst.logo)
+        if src:
             try:
-                logo_cell = Image(path, width=15 * mm, height=15 * mm, kind="proportional")
+                logo_cell = Image(src, width=15 * mm, height=15 * mm, kind="proportional")
             except Exception:
                 logo_cell = ""
 
