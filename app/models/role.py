@@ -22,7 +22,7 @@ class Role(db.Model):
     name = db.Column(db.String(30), unique=True, nullable=False)
     display_name = db.Column(db.String(60), nullable=False)
     is_super = db.Column(db.Boolean, default=False, nullable=False)  # Owner: all permissions
-    permissions = db.relationship("Permission", secondary=role_permissions, lazy="selectin")
+    permissions = db.relationship("Permission", secondary=role_permissions, lazy="select")
 
     def __repr__(self):
         return f"<Role {self.name}>"

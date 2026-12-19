@@ -40,7 +40,7 @@
     <tr>
       <td class="person-td" data-label="Student">
         <div class="person-cell">
-          {{ m.avatar(url_for('students.photo', student_id=s.id) if s.photo else None, s.full_name, 40) }}
+          {{ m.avatar(url_for('students.photo', student_id=s.id, v=s.photo) if s.photo else None, s.full_name, 40) }}
           <div><strong>{{ s.full_name }}</strong><div class="small text-muted">{{ s.student_code }} · {{ s.admission_no }}</div></div>
         </div>
       </td>

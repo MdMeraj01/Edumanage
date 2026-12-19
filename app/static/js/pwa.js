@@ -246,9 +246,22 @@
   }, true);
 
   // ---------------------------------------------------------------- start
+  function fetchPushKey() {
+    if (!userId) return Promise.resolve(null);
+    try {
+      var cached = sessionStorage.getItem("edu.pushKey");
+      if (cached) return Promise.resolve(JSON.parse(cached));
+    } catch (e) {}
+    return api("/push/key").then(function (info) {
+      if (info && typeof info === "object") {
+        try { sessionStorage.setItem("edu.pushKey", JSON.stringify(info)); } catch (e) {}
+      }
+      return info;
+    });
+  }
   if (hasSW) {
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(function (reg) { registration = reg; return navigator.serviceWorker.ready; })
-      .then(function (reg) { registration = reg; return userId ? api("/push/key") : null; })
+      .then(function (reg) { registration = reg; return fetchPushKey(); })
       .then(function (info) { serverPush = info; refreshUI(); maybePrompt(); })
       .catch(function () { refreshUI(); });
     navigator.serviceWorker.addEventListener("message", function (e) {
@@ -256,6 +269,10 @@
       if (d.type === "push") { if (typeof d.unread === "number") { showCount(d.unread); } announce(d.notification); }
     });
   } else { refreshUI(); }
+
+  document.addEventListener("em:unread", function (e) {
+    if (e.detail && typeof e.detail.count === "number") showCount(e.detail.count);
+  });
 
   if (userId) {
     showCount(shownCount);

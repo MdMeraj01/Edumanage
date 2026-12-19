@@ -4,9 +4,21 @@
 commits on its own, and a failure there can never undo or break the real action that was already saved.
 """
 from datetime import datetime
+import time
 from flask import current_app
 from extensions import db
 from app.models import Notification, User, Role, Student, Parent, StudentParent
+
+
+_UNREAD_CACHE = {}
+_UNREAD_TTL = 15.0
+
+
+def invalidate_unread(user_id=None):
+    if user_id is None:
+        _UNREAD_CACHE.clear()
+    else:
+        _UNREAD_CACHE.pop(user_id, None)
 
 
 BULK_THRESHOLD = 200
@@ -32,6 +44,8 @@ def queue_many(rows):
         pending = db.session.info.setdefault("pending_push", [])
         pending.extend({"id": n.id, "user_id": n.user_id, "kind": n.kind, "title": n.title, "body": n.body, "link": n.link}
                        for n in made)
+        for uid, _, _, _, _ in rows:
+            invalidate_unread(uid)
         return len(made)
 
     now = datetime.utcnow()
@@ -51,6 +65,8 @@ def queue_many(rows):
     batches = db.session.info.setdefault("pending_push_batches", [])
     for (kind, t, b, lnk), uids in grouped.items():
         batches.append({"user_ids": uids, "kind": kind, "title": t, "body": b, "link": lnk})
+    for uid, _, _, _, _ in rows:
+        invalidate_unread(uid)
     return len(mappings)
 
 
@@ -129,6 +145,14 @@ def safely(fn, *args, **kwargs):
 
 # ---------------------------------------------------------------- reading
 def unread_count(user_id):
+    if current_app and not current_app.testing:
+        hit = _UNREAD_CACHE.get(user_id)
+        now = time.monotonic()
+        if hit and now < hit[0]:
+            return hit[1]
+        n = Notification.query.filter_by(user_id=user_id, is_read=False).count()
+        _UNREAD_CACHE[user_id] = (now + _UNREAD_TTL, n)
+        return n
     return Notification.query.filter_by(user_id=user_id, is_read=False).count()
 
 
@@ -144,12 +168,14 @@ def mark_read(notification):
     if not notification.is_read:
         notification.is_read, notification.read_at = True, datetime.utcnow()
         db.session.commit()
+        invalidate_unread(notification.user_id)
 
 
 def mark_all_read(user_id):
     n = Notification.query.filter_by(user_id=user_id, is_read=False).update(
         {"is_read": True, "read_at": datetime.utcnow()})
     db.session.commit()
+    invalidate_unread(user_id)
     return n
 
 

@@ -42,7 +42,7 @@ def list_students():
         query = query.filter(Student.status == status)
     if class_name:
         query = query.filter(Student.class_name == class_name)
-    page = query.order_by(Student.full_name).paginate(
+    page = query.options(db.lazyload(Student.session), db.lazyload(Student.user)).order_by(Student.full_name).paginate(
         page=request.args.get("page", 1, type=int), per_page=20, error_out=False)
     args = {k: v for k, v in request.args.items() if k != "page" and v}
     branches = Branch.query.order_by(Branch.name).all() if current_user.is_owner else []

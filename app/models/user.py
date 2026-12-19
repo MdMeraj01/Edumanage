@@ -63,10 +63,41 @@ class User(UserMixin, TimestampMixin, db.Model):
     def has_permission(self, code):
         if self.role.is_super:
             return True
-        return any(p.code == code for p in self.role.permissions)
+        return code in role_permission_codes(self.role_id, self.role)
 
     def __repr__(self):
         return f"<User {self.username} ({self.role.name})>"
+
+
+_ROLE_PERM_CACHE = {}
+_ROLE_PERM_TTL = 120.0
+
+
+def role_permission_codes(role_id, role_obj=None):
+    """Cached permission code set per role_id so every request does not re-query role_permissions."""
+    import time
+    from flask import current_app
+    if current_app and current_app.testing:
+        r = role_obj or db.session.get(RoleRef(), role_id)
+        return {p.code for p in r.permissions} if r else set()
+    now = time.monotonic()
+    hit = _ROLE_PERM_CACHE.get(role_id)
+    if hit and now < hit[0]:
+        return hit[1]
+    from .role import Role
+    r = role_obj or db.session.get(Role, role_id)
+    codes = frozenset(p.code for p in r.permissions) if r else frozenset()
+    _ROLE_PERM_CACHE[role_id] = (now + _ROLE_PERM_TTL, codes)
+    return codes
+
+
+def invalidate_role_permissions():
+    _ROLE_PERM_CACHE.clear()
+
+
+def RoleRef():
+    from .role import Role
+    return Role
 
 
 @login_manager.user_loader

@@ -250,3 +250,13 @@ details.inline[open] > summary { margin-bottom: .5rem; }
 .ai-box h3 { font-size: 1rem; margin: 0 0 .5rem; }
 .ai-out { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; border: 1px solid var(--em-line); border-radius: 8px; padding: .6rem .75rem; }
 @media print { .ai-fab, .ai-panel, .ai-box { display: none !important; } }
+
+/* Instant navigation progress bar & content transition */
+#em-nav-progress {
+  position: fixed; top: 0; left: 0; right: 0; height: 2.5px; z-index: 2000;
+  background: var(--em-teal, #0f766e); pointer-events: none;
+  transform: scaleX(0); transform-origin: left center; opacity: 0;
+  transition: transform .22s ease-out, opacity .18s ease;
+}
+#em-nav-progress.active { opacity: 1; }
+main.content.is-loading { opacity: .68; transition: opacity .1s ease; }

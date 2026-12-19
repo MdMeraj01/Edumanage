@@ -1,6 +1,7 @@
 {% extends "base/base.html" %}
 {% block body_attrs %}data-user-id="{{ current_user.id }}" data-unread="{{ unread_notifications }}"{% if ai_enabled and current_user.role.name in ['owner', 'branch_admin'] %} data-ai-assistant="{{ url_for('ai.assistant') }}"{% endif %}{% endblock %}
 {% block body %}
+<div id="em-nav-progress" aria-hidden="true"></div>
 <div class="shell">
   <div class="sidebar-col">
     <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-label="Menu">
@@ -52,4 +53,4 @@
 {% include "components/confirmation_modal.html" %}
 {% include "components/pwa_ui.html" %}
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/main.js', v='3') }}"></script><script src="{{ url_for('static', filename='js/geo.js', v='2') }}"></script>{% if ai_enabled %}<script src="{{ url_for('static', filename='js/ai.js', v='2') }}"></script>{% endif %}{% block page_scripts %}{% endblock %}{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/main.js', v='4') }}"></script><script src="{{ url_for('static', filename='js/geo.js', v='3') }}"></script>{% if ai_enabled %}<script src="{{ url_for('static', filename='js/ai.js', v='2') }}"></script>{% endif %}<div id="em-page-scripts">{% block page_scripts %}{% endblock %}</div>{% endblock %}

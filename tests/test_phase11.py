@@ -536,3 +536,42 @@ def test_cloudinary_upload_restore_delete_and_kb_compression(client, app, monkey
 
     # Background client compressor script is linked in rendered pages
     assert b"js/image_compress.js" in client.get("/auth/login").data
+
+
+def test_all_certificate_pdf_designs_render_distinctly(client):
+    import base64, re, zlib
+    def unpack_pdf(raw):
+        chunks = [raw]
+        for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):
+            body = m.group(1).strip()
+            try:
+                if body.endswith(b"~>") and not body.startswith(b"<~"):
+                    body = b"<~" + body
+                chunks.append(zlib.decompress(base64.a85decode(body, adobe=True)))
+            except Exception:
+                pass
+        return b"\n".join(chunks)
+
+    main = main_branch()
+    s1 = mk_student(main, "Asha Student")
+    admin(client)
+    day = certificate_service.today().isoformat()
+
+    cases = [
+        ("bonafide", {"purpose": "passport"}, b"BONAFIDE CERTIFICATE", b"Scan to verify this certificate"),
+        ("character", {"conduct": "excellent"}, b"CHARACTER CERTIFICATE", b"OFFICIAL ACADEMIC RECORD"),
+        ("completion", {"course": "Physics & Maths", "period_from": "2025-04-01", "period_to": day, "result": "Distinction"},
+         b"CERTIFICATE OF COMPLETION", b"PROGRAMME / COURSE"),
+        ("transfer", {"leaving_date": day, "conduct": "good", "reason": "Relocation"},
+         b"TRANSFER CERTIFICATE", b"Cleared \\(No Dues\\)"),
+        ("achievement", {"title": "First Rank in Olympiad", "details": "Scored 98.5% overall"},
+         b"CERTIFICATE OF ACHIEVEMENT", b"H O N O U R S"),
+    ]
+    for kind, fields, heading, marker in cases:
+        new_cert(client, s1, kind, **fields)
+        cert = last_cert()
+        pdf = client.get(f"/certificates/{cert.id}.pdf")
+        assert pdf.status_code == 200 and pdf.data.startswith(b"%PDF")
+        txt = unpack_pdf(pdf.data)
+        assert heading in txt, f"{kind} missing heading {heading!r}"
+        assert marker in txt, f"{kind} missing marker {marker!r}"

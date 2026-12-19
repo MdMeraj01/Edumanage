@@ -35,7 +35,7 @@
     <tr>
       <td class="person-td" data-label="Name">
         <div class="person-cell">
-          {{ m.avatar(url_for(bpn ~ '.photo', obj_id=o.id) if o.photo else None, o.full_name, 40) }}
+          {{ m.avatar(url_for(bpn ~ '.photo', obj_id=o.id, v=o.photo) if o.photo else None, o.full_name, 40) }}
           <div><strong>{{ o.full_name }}</strong><div class="small text-muted">{{ o.employee_code }}</div></div>
         </div>
       </td>

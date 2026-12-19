@@ -97,4 +97,6 @@ def sync_role_permissions():
         role.permissions = [perm_map[c] for c in dict.fromkeys(codes) if c in perm_map]
         changed.append(role.name)
     db.session.commit()
+    from app.models.user import invalidate_role_permissions
+    invalidate_role_permissions()
     return changed
