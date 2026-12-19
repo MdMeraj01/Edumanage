@@ -18,7 +18,7 @@
       {% if inst.logo %}<div class="mb-2"><img class="logo-preview" src="{{ url_for('media', folder='institute', filename=inst.logo) }}" alt="Current logo"></div>{% endif %}
       {{ form.logo(class="form-control" ~ (" is-invalid" if form.logo.errors else ""), accept="image/png,image/jpeg,image/webp") }}
       {% for e in form.logo.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
-      <div class="form-text">PNG, JPG or WEBP, up to 2 MB. It is resized automatically.</div>
+      <div class="form-text">PNG, JPG or WEBP. Auto-compressed to KB and resized for fast loading.</div>
     </div>
     {% if inst.logo %}{{ m.check(form.remove_logo) }}{% endif %}
   </div>

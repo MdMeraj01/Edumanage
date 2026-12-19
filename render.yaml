@@ -29,3 +29,9 @@ services:
         value: gemini-flash-latest
       - key: DEFAULT_COUNTRY_CODE
         value: "91"
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

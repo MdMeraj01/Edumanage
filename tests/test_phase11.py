@@ -456,3 +456,83 @@ def test_student_id_card_updates_photo_and_bypasses_cache(client):
     os.remove(disk_path)
     restored_pdf = stu_client.get("/student/documents/id-card.pdf")
     assert restored_pdf.status_code == 200 and b"/Subtype /Image" in restored_pdf.data and os.path.exists(disk_path)
+
+
+def test_cloudinary_upload_restore_delete_and_kb_compression(client, app, monkeypatch):
+    from PIL import Image
+    from werkzeug.datastructures import FileStorage
+    from app.models import UploadedFile
+    from app.utils import file_upload, cloudinary_store
+    from app.services import site_service
+
+    # 1. Large noisy >1 MB image is compressed down into KB
+    big = Image.effect_noise((1600, 1600), 64).convert("RGB")
+    big_buf = io.BytesIO()
+    big.save(big_buf, "PNG")
+    assert len(big_buf.getvalue()) > 1024 * 1024
+    big_buf.seek(0)
+    saved_name = file_upload.save_image(FileStorage(big_buf, filename="camera_big.png"), "students")
+    saved_path = os.path.join(app.config["UPLOAD_FOLDER"], "students", saved_name)
+    assert saved_name.endswith(".jpg") and os.path.getsize(saved_path) <= 130 * 1024
+
+    # 2. With Cloudinary enabled, uploads go to Cloudinary (not DB blobs) and restore after disk wipe
+    app.config.update(CLOUDINARY_ENABLED=True, CLOUDINARY_CLOUD_NAME="demo_cloud",
+                      CLOUDINARY_API_KEY="k123", CLOUDINARY_API_SECRET="s456", CLOUDINARY_FOLDER="edutest")
+    remote_store = {}
+    calls = []
+
+    class FakeResp:
+        def __init__(self, ok=True, status=200, json_data=None, content=b""):
+            self.ok, self.status_code, self._json, self.content = ok, status, json_data or {}, content
+        def json(self):
+            return self._json
+
+    def fake_post(url, data=None, files=None, timeout=15):
+        calls.append((url, data))
+        pid = data["public_id"]
+        if url.endswith("/image/upload"):
+            raw = files["file"][1]
+            remote_store[pid] = raw
+            return FakeResp(True, 200, {"secure_url": f"https://res.cloudinary.com/demo_cloud/image/upload/{pid}.jpg"})
+        if url.endswith("/image/destroy"):
+            remote_store.pop(pid, None)
+            return FakeResp(True, 200, {"result": "ok"})
+        return FakeResp(False, 404)
+
+    def fake_get(url, timeout=15):
+        for pid, raw in remote_store.items():
+            if pid in url:
+                return FakeResp(True, 200, content=raw)
+        return FakeResp(False, 404)
+
+    monkeypatch.setattr(cloudinary_store.requests, "post", fake_post)
+    monkeypatch.setattr(cloudinary_store.requests, "get", fake_get)
+
+    UploadedFile.query.delete()
+    db.session.commit()
+
+    up_buf = io.BytesIO()
+    Image.new("RGB", (900, 900), (40, 120, 200)).save(up_buf, "JPEG", quality=95)
+    up_buf.seek(0)
+    c_name = file_upload.save_image(FileStorage(up_buf, filename="stu.jpg"), "students")
+    assert len(remote_store) == 1 and UploadedFile.query.count() == 0
+
+    c_disk = os.path.join(app.config["UPLOAD_FOLDER"], "students", c_name)
+    os.remove(c_disk)
+    assert not os.path.exists(c_disk)
+    restored = file_upload.resolve_upload_path("students", c_name)
+    assert restored == c_disk and os.path.exists(c_disk)
+
+    # Site images return Cloudinary CDN URL when configured and clean up on delete
+    site_buf = io.BytesIO()
+    Image.new("RGB", (800, 600), (20, 80, 140)).save(site_buf, "JPEG")
+    site_buf.seek(0)
+    s_name = site_service.save_site_image(FileStorage(site_buf, filename="banner.jpg"))
+    assert "res.cloudinary.com/demo_cloud/image/upload/f_auto,q_auto/edutest/site/" in site_service.image_url(s_name)
+
+    file_upload.delete_upload("students", c_name)
+    site_service.delete_site_image(s_name)
+    assert len(remote_store) == 0 and any(u.endswith("/image/destroy") for u, _ in calls)
+
+    # Background client compressor script is linked in rendered pages
+    assert b"js/image_compress.js" in client.get("/auth/login").data

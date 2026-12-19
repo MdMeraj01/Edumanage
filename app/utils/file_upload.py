@@ -29,13 +29,16 @@ def _delete_upload_blob(folder, filename):
         from extensions import db
         from app.models.uploaded_file import UploadedFile
         _ensure_upload_table()
+        has_pending = bool(db.session.new or db.session.dirty or db.session.deleted)
         db.session.query(UploadedFile).filter_by(folder=folder, filename=os.path.basename(filename)).delete()
+        if not has_pending:
+            db.session.commit()
     except Exception:
         current_app.logger.debug("Could not delete upload %s/%s from DB", folder, filename, exc_info=True)
 
 
 def resolve_upload_path(folder, filename):
-    """Return local path for an uploaded file, restoring from DB backup if ephemeral disk was wiped."""
+    """Return local path for an uploaded file, restoring from Cloudinary or DB backup if disk was wiped."""
     if not filename:
         return None
     safe = os.path.basename(filename)
@@ -43,6 +46,16 @@ def resolve_upload_path(folder, filename):
     path = os.path.join(target_dir, safe)
     if os.path.exists(path):
         return path
+    try:
+        from app.utils import cloudinary_store
+        data = cloudinary_store.download_image(folder, safe)
+        if data:
+            os.makedirs(target_dir, exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(data)
+            return path
+    except Exception:
+        current_app.logger.debug("Could not restore upload %s/%s from Cloudinary", folder, safe, exc_info=True)
     try:
         from extensions import db
         from app.models.uploaded_file import UploadedFile
@@ -58,8 +71,59 @@ def resolve_upload_path(folder, filename):
     return None
 
 
-def save_image(file_storage, folder, max_px=600, max_bytes=2 * 1024 * 1024):
-    """Validate (really an image), shrink and store. Returns the new filename.
+def _has_real_transparency(img):
+    if img.mode == "P" and "transparency" in img.info:
+        img = img.convert("RGBA")
+    if img.mode in ("RGBA", "LA"):
+        alpha = img.getchannel("A")
+        lo, _ = alpha.getextrema()
+        return lo < 255
+    return False
+
+
+def compress_image_bytes(img, max_px=600, target_kb=120):
+    """Resize and adaptively compress a PIL Image down to target KB while preserving real PNG alpha."""
+    img = ImageOps.exif_transpose(img)
+    resample = getattr(Image, "Resampling", Image).LANCZOS
+    img.thumbnail((max_px, max_px), resample)
+    if _has_real_transparency(img):
+        rgba = img.convert("RGBA")
+        buf = io.BytesIO()
+        rgba.save(buf, "PNG", optimize=True)
+        raw = buf.getvalue()
+        if len(raw) > target_kb * 2048:
+            pal = rgba.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
+            buf2 = io.BytesIO()
+            pal.save(buf2, "PNG", optimize=True)
+            if len(buf2.getvalue()) < len(raw):
+                raw = buf2.getvalue()
+        return "png", raw
+
+    rgb = img.convert("RGB")
+    raw = b""
+    for q in (84, 76, 68, 58, 48):
+        buf = io.BytesIO()
+        rgb.save(buf, "JPEG", quality=q, optimize=True, progressive=True)
+        raw = buf.getvalue()
+        if len(raw) <= target_kb * 1024:
+            break
+    return "jpg", raw
+
+
+def persist_upload_bytes(folder, filename, raw):
+    """Write image bytes locally and upload to Cloudinary (falling back to DB blob only if Cloudinary isn't active)."""
+    target_dir = os.path.join(current_app.config["UPLOAD_FOLDER"], folder)
+    os.makedirs(target_dir, exist_ok=True)
+    with open(os.path.join(target_dir, filename), "wb") as fh:
+        fh.write(raw)
+    from app.utils import cloudinary_store
+    if cloudinary_store.upload_image(folder, filename, raw):
+        return
+    _store_upload_blob(folder, filename, raw)
+
+
+def save_image(file_storage, folder, max_px=600, max_bytes=10 * 1024 * 1024, target_kb=120):
+    """Validate (really an image), shrink/compress to KB and store. Returns the new filename.
     Raises ValueError with a user-friendly message."""
     name = (file_storage.filename or "").lower()
     if "." not in name or name.rsplit(".", 1)[1] not in IMAGE_EXTENSIONS:
@@ -67,42 +131,37 @@ def save_image(file_storage, folder, max_px=600, max_bytes=2 * 1024 * 1024):
     file_storage.stream.seek(0, os.SEEK_END)
     size = file_storage.stream.tell()
     file_storage.stream.seek(0)
+    if size == 0:
+        raise ValueError("The image file is empty.")
     if size > max_bytes:
         raise ValueError(f"Image is too large. Maximum size is {max_bytes // (1024 * 1024)} MB.")
     try:
-        img = Image.open(file_storage.stream)
-        img.verify()
+        probe = Image.open(file_storage.stream)
+        probe.verify()
         file_storage.stream.seek(0)
-        img = ImageOps.exif_transpose(Image.open(file_storage.stream))
+        with Image.open(file_storage.stream) as src:
+            src.load()
+            ext, raw = compress_image_bytes(src, max_px=max_px, target_kb=target_kb)
     except Exception:
         raise ValueError("This file is not a valid image.")
 
-    img.thumbnail((max_px, max_px))
-    has_alpha = img.mode in ("RGBA", "LA", "P")
-    target_dir = os.path.join(current_app.config["UPLOAD_FOLDER"], folder)
-    os.makedirs(target_dir, exist_ok=True)
-    if has_alpha:
-        filename, fmt, img = f"{uuid.uuid4().hex}.png", "PNG", img.convert("RGBA")
-    else:
-        filename, fmt, img = f"{uuid.uuid4().hex}.jpg", "JPEG", img.convert("RGB")
-    buf = io.BytesIO()
-    img.save(buf, fmt)
-    raw = buf.getvalue()
-    with open(os.path.join(target_dir, filename), "wb") as fh:
-        fh.write(raw)
-    _store_upload_blob(folder, filename, raw)
+    filename = f"{uuid.uuid4().hex}.{ext}"
+    persist_upload_bytes(folder, filename, raw)
     return filename
 
 
 def delete_upload(folder, filename):
     if not filename:
         return
-    path = os.path.join(current_app.config["UPLOAD_FOLDER"], folder, os.path.basename(filename))
+    safe = os.path.basename(filename)
+    path = os.path.join(current_app.config["UPLOAD_FOLDER"], folder, safe)
     try:
         os.remove(path)
     except OSError:
         pass
-    _delete_upload_blob(folder, filename)
+    from app.utils import cloudinary_store
+    cloudinary_store.delete_image(folder, safe)
+    _delete_upload_blob(folder, safe)
 
 
 DOC_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "webp"}

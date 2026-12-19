@@ -44,8 +44,9 @@ def build_certificate_pdf(cert):
 
     top = H - 20 * mm
     if inst and inst.logo:
-        path = os.path.join(current_app.config["UPLOAD_FOLDER"], "institute", os.path.basename(inst.logo))
-        if os.path.exists(path):
+        from app.utils.file_upload import resolve_upload_path
+        path = resolve_upload_path("institute", inst.logo)
+        if path:
             try:
                 from reportlab.lib.utils import ImageReader
                 c.drawImage(ImageReader(path), W / 2 - 9 * mm, top - 16 * mm, 18 * mm, 18 * mm,

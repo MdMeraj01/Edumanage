@@ -32,7 +32,7 @@
       <label class="form-label" for="{{ form.photo.id }}">Photo</label>
       {{ form.photo(class="form-control" ~ (" is-invalid" if form.photo.errors else ""), accept="image/png,image/jpeg,image/webp") }}
       {% for e in form.photo.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
-      <div class="form-text">PNG, JPG or WEBP, up to 2 MB.</div>
+      <div class="form-text">PNG, JPG or WEBP. Large camera photos are auto-compressed to KB before upload.</div>
     </div>
     {{ m.field(form.notes, "col-12 col-md-6", rows=2) }}
     {% if form.create_login %}

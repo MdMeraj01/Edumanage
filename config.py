@@ -44,6 +44,14 @@ class BaseConfig:
     GENERATED_FOLDER = os.path.join(BASE_DIR, "generated")
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
 
+    # Cloudinary image storage (optional — falls back cleanly to local disk + DB backup when unset)
+    CLOUDINARY_URL = os.getenv("CLOUDINARY_URL", "")
+    CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
+    CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "")
+    CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")
+    CLOUDINARY_FOLDER = os.getenv("CLOUDINARY_FOLDER", "edumanage")
+    CLOUDINARY_ENABLED = os.getenv("CLOUDINARY_ENABLED", "1") == "1"
+
     # Address printed inside the QR codes of ID cards and certificates (e.g. https://school.example.com).
     # Leave empty to use the address the admin is browsing from.
     PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "")
@@ -145,6 +153,7 @@ class TestingConfig(BaseConfig):
     AI_CACHE_TTL_SECONDS = 0
     VAPID_PUBLIC_KEY = ""
     VAPID_PRIVATE_KEY = ""
+    CLOUDINARY_ENABLED = False
 
 
 config = {

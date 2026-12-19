@@ -204,10 +204,11 @@ def robots():
 @bp.route("/site-media/<filename>")
 def media_file(filename):
     """Pictures uploaded in the CMS. Random file names never change, so browsers may keep them for a year."""
+    from app.utils.file_upload import resolve_upload_path
     safe = os.path.basename(filename)
-    folder = os.path.join(current_app.config["UPLOAD_FOLDER"], svc.SITE_FOLDER)
-    if safe != filename or not os.path.exists(os.path.join(folder, safe)):
+    if safe != filename or not resolve_upload_path(svc.SITE_FOLDER, safe):
         abort(404)
+    folder = os.path.join(current_app.config["UPLOAD_FOLDER"], svc.SITE_FOLDER)
     resp = send_from_directory(folder, safe)
     resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return resp

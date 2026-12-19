@@ -25,7 +25,7 @@ from app.utils.html_sanitize import clean_html, text_of, safe_url
 
 SITE_FOLDER = "site"
 IMAGE_EXTS = {"png", "jpg", "jpeg", "webp"}
-MAX_IMAGE_BYTES = 6 * 1024 * 1024
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 GA_RE = re.compile(r"^(G|UA|GT)-[A-Za-z0-9\-]{4,20}$")
 PHONE_RE = re.compile(r"^[0-9+\-() ]{6,20}$")
@@ -41,7 +41,8 @@ def today():
 
 # ---------------------------------------------------------------- images
 def save_site_image(file_storage, max_px=1600):
-    """Check it is really an image, fix its rotation, shrink it, strip camera data, store it. Returns the file name."""
+    """Check it is really an image, fix rotation, compress to KB, and store locally + Cloudinary/DB. Returns the file name."""
+    from app.utils.file_upload import compress_image_bytes, persist_upload_bytes
     name = (file_storage.filename or "").lower()
     if "." not in name or name.rsplit(".", 1)[1] not in IMAGE_EXTS:
         raise ValueError("Upload a PNG, JPG or WEBP picture.")
@@ -56,34 +57,29 @@ def save_site_image(file_storage, max_px=1600):
         probe = Image.open(file_storage.stream)
         probe.verify()
         file_storage.stream.seek(0)
-        img = Image.open(file_storage.stream)
-        img.load()
+        with Image.open(file_storage.stream) as src:
+            src.load()
+            ext, raw = compress_image_bytes(src, max_px=max_px, target_kb=280)
     except Exception:
         raise ValueError("This file is not a valid picture.")
-    img = ImageOps.exif_transpose(img)
-    img.thumbnail((max_px, max_px))
-    target = os.path.join(current_app.config["UPLOAD_FOLDER"], SITE_FOLDER)
-    os.makedirs(target, exist_ok=True)
-    if img.mode in ("RGBA", "LA", "P"):
-        filename, fmt, img = f"{uuid.uuid4().hex}.png", "PNG", img.convert("RGBA")
-        img.save(os.path.join(target, filename), fmt, optimize=True)
-    else:
-        filename, fmt, img = f"{uuid.uuid4().hex}.jpg", "JPEG", img.convert("RGB")
-        img.save(os.path.join(target, filename), fmt, quality=85, optimize=True)
+    filename = f"{uuid.uuid4().hex}.{ext}"
+    persist_upload_bytes(SITE_FOLDER, filename, raw)
     return filename
 
 
 def delete_site_image(filename):
     if not filename:
         return
-    try:
-        os.remove(os.path.join(current_app.config["UPLOAD_FOLDER"], SITE_FOLDER, os.path.basename(filename)))
-    except OSError:
-        pass
+    from app.utils.file_upload import delete_upload
+    delete_upload(SITE_FOLDER, filename)
 
 
 def image_url(filename):
-    return url_for("site.media_file", filename=filename) if filename else None
+    if not filename:
+        return None
+    from app.utils import cloudinary_store
+    cdn = cloudinary_store.cdn_url(SITE_FOLDER, filename)
+    return cdn or url_for("site.media_file", filename=filename)
 
 
 def has_file(f):

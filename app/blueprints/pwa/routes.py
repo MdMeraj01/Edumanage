@@ -148,7 +148,8 @@ def icon(name):
     if size not in ICON_SIZES:
         abort(404)
     inst_name, logo = _institute()
-    logo_path = os.path.join(current_app.config["UPLOAD_FOLDER"], "institute", os.path.basename(logo)) if logo else None
+    from app.utils.file_upload import resolve_upload_path
+    logo_path = resolve_upload_path("institute", logo) if logo else None
     stamp = int(os.path.getmtime(logo_path)) if logo_path and os.path.exists(logo_path) else 0
     data = _render(inst_name, logo_path, stamp, size, bool(m and m.group(1)), badge)
     resp = Response(data, mimetype="image/png")
@@ -242,7 +243,8 @@ def _render_share_card(name, logo_path, logo_stamp, tagline, primary_hex):
 def share_card():
     """Branded 1200x630 Open Graph preview card featuring the institute logo and summary text."""
     name, logo, tagline, color = _share_meta()
-    logo_path = os.path.join(current_app.config["UPLOAD_FOLDER"], "institute", os.path.basename(logo)) if logo else None
+    from app.utils.file_upload import resolve_upload_path
+    logo_path = resolve_upload_path("institute", logo) if logo else None
     stamp = int(os.path.getmtime(logo_path)) if logo_path and os.path.exists(logo_path) else 0
     data = _render_share_card(name, logo_path, stamp, tagline, color)
     resp = Response(data, mimetype="image/png")
