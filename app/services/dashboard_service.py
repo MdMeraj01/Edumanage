@@ -161,6 +161,12 @@ def owner_analytics(branches, today=None):
     branch_students = [int(stu_by_branch.get(b.id, 0)) for b in branches]
     branch_income = [round(float(pay_by_branch.get(b.id, 0) or 0), 2) for b in branches]
 
+    q_row = db.session.query(
+        db.session.query(func.count(Admission.id)).filter(Admission.status == "pending").scalar_subquery(),
+        db.session.query(func.count(LeaveRequest.id)).filter(LeaveRequest.status == "pending").scalar_subquery(),
+        db.session.query(func.count(Testimonial.id)).filter(Testimonial.published.is_(False)).scalar_subquery(),
+    ).one()
+
     return {
         "finance": monthly_finance_chart(today=today),
         "fees": fee_breakdown(today=today),
@@ -170,9 +176,9 @@ def owner_analytics(branches, today=None):
         "branch_month_income": {b.id: Decimal(pay_by_branch.get(b.id, 0) or 0) for b in branches},
         "branch_compare": {"labels": branch_labels, "students": branch_students, "income": branch_income},
         "queues": {
-            "admissions": Admission.query.filter_by(status="pending").count(),
-            "leaves": LeaveRequest.query.filter_by(status="pending").count(),
-            "reviews": Testimonial.query.filter_by(published=False).count(),
+            "admissions": int(q_row[0] or 0),
+            "leaves": int(q_row[1] or 0),
+            "reviews": int(q_row[2] or 0),
         },
     }
 

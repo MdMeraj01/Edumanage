@@ -50,18 +50,23 @@ def index():
     class_name = request.args.get("class", "")
     status = request.args.get("status", "active")
     branch_id = request.args.get("branch", type=int)
+    from app.utils.fast_cache import cached_value, cached_branches, cached_institute_meta
     page = svc.people_page(kind, current_user, q, class_name, status, branch_id, request.args.get("page", 1, type=int))
     classes = []
     if kind == "student":
-        rows = scope_to_branch(db.session.query(Student.class_name).distinct(), Student).order_by(Student.class_name).all()
-        classes = [r[0] for r in rows]
+        classes = cached_value(
+            ("stu_classes", current_user.branch_id if not current_user.is_owner else None), 30.0,
+            lambda: [r[0] for r in scope_to_branch(db.session.query(Student.class_name).distinct(), Student)
+                     .order_by(Student.class_name).all()],
+        )
     args = {k: v for k, v in request.args.items() if k != "page" and v}
     cards = svc.cards_map(kind, [p.id for p in page.items])
-    card_versions = {p.id: svc.card_version(cards[p.id], p) for p in page.items if p.id in cards}
+    inst = cached_institute_meta()
+    card_versions = {p.id: svc.card_version(cards[p.id], p, inst=inst) for p in page.items if p.id in cards}
     return render_template("id_cards/index.html", page=page, kind=kind, kinds=svc.KINDS, q=q, class_name=class_name,
                            status=status, classes=classes, branch_id=branch_id, args=args,
                            cards=cards, card_versions=card_versions, valid=svc.card_is_valid,
-                           branches=Branch.query.order_by(Branch.name).all() if current_user.is_owner else [],
+                           branches=cached_branches() if current_user.is_owner else [],
                            code_of=lambda p: getattr(p, svc.KINDS[kind]["code"]),
                            line_of=lambda p: p.class_name if kind == "student" else (
                                p.specialization or "Teacher" if kind == "teacher" else p.designation))

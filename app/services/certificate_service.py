@@ -139,7 +139,8 @@ def certificates_page(user, cert_type="", status="", q="", branch_id=None, page=
         query = (query.join(Student, Student.id == Certificate.student_id)
                  .filter(db.or_(Student.full_name.ilike(f"%{q}%"), Student.student_code.ilike(f"%{q}%"),
                                 Certificate.certificate_no.ilike(f"%{q}%"))))
-    return query.order_by(Certificate.id.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    from app.utils.fast_cache import fast_paginate
+    return fast_paginate(query.order_by(Certificate.id.desc()), page=page, per_page=per_page)
 
 
 def student_certificates(student, issued_only=True):

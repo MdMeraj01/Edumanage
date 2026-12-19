@@ -13,7 +13,8 @@ bp = Blueprint("owner", __name__, url_prefix="/owner")
 @bp.route("/dashboard")
 @role_required("owner")
 def dashboard():
-    branches = Branch.query.order_by(Branch.is_main.desc(), Branch.name).all()
+    from app.utils.fast_cache import cached_branches, cached_current_session
+    branches = cached_branches()
     rows = (db.session.query(User.branch_id, Role.name, func.count(User.id))
             .join(Role, User.role_id == Role.id)
             .filter(User.is_active_user.is_(True), User.branch_id.isnot(None))
@@ -24,16 +25,25 @@ def dashboard():
         if role_name == BRANCH_ADMIN:
             admins[branch_id] = n
 
+    c_row = db.session.query(
+        db.session.query(func.count(User.id)).filter(User.is_active_user.is_(True)).scalar_subquery(),
+        db.session.query(func.count(Student.id)).filter(Student.status == "active").scalar_subquery(),
+        db.session.query(func.count(Teacher.id)).filter(Teacher.status == "active").scalar_subquery(),
+        db.session.query(func.count(Staff.id)).filter(Staff.status == "active").scalar_subquery(),
+        db.session.query(func.count(Parent.id)).filter(Parent.status == "active").scalar_subquery(),
+        db.session.query(func.count(Batch.id)).filter(Batch.status == "active").scalar_subquery(),
+    ).one()
+
     stats = {
         "branches": sum(1 for b in branches if b.is_active),
         "branches_total": len(branches),
-        "users": User.query.filter(User.is_active_user.is_(True)).count(),
+        "users": int(c_row[0] or 0),
         "admins": sum(admins.values()),
-        "students": Student.query.filter_by(status="active").count(),
-        "teachers": Teacher.query.filter_by(status="active").count(),
-        "staff": Staff.query.filter_by(status="active").count(),
-        "parents": Parent.query.filter_by(status="active").count(),
-        "batches": Batch.query.filter_by(status="active").count(),
+        "students": int(c_row[1] or 0),
+        "teachers": int(c_row[2] or 0),
+        "staff": int(c_row[3] or 0),
+        "parents": int(c_row[4] or 0),
+        "batches": int(c_row[5] or 0),
     }
     analytics = dashboard_service.owner_analytics(branches, local_now().date())
     chart_payload = {
@@ -45,8 +55,11 @@ def dashboard():
     return render_template(
         "owner/dashboard.html", stats=stats, branches=branches, admins=admins, users=users,
         analytics=analytics, chart_payload=chart_payload,
-        session=AcademicSession.query.filter_by(is_current=True).first(),
-        activity=AuditLog.query.order_by(AuditLog.created_at.desc()).limit(8).all(),
+        session=cached_current_session(),
+        activity=AuditLog.query.options(
+            db.joinedload(AuditLog.user).lazyload(User.role),
+            db.joinedload(AuditLog.user).lazyload(User.branch),
+        ).order_by(AuditLog.created_at.desc()).limit(8).all(),
     )
 
 

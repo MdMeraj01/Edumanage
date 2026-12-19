@@ -95,13 +95,20 @@ def index():
         query = query.filter(Batch.name.ilike(like))
     if status in BATCH_STATUSES:
         query = query.filter(Batch.status == status)
-    page = query.options(selectinload(Batch.slots)).order_by(Batch.name).paginate(
-        page=request.args.get("page", 1, type=int), per_page=20, error_out=False)
+    from app.utils.fast_cache import fast_paginate, cached_value, cached_branches
+    page = fast_paginate(query.options(selectinload(Batch.slots)).order_by(Batch.name),
+                         page=request.args.get("page", 1, type=int), per_page=20)
     counts = svc.batch_counts([b.id for b in page.items])
     args = {k: v for k, v in request.args.items() if k != "page" and v}
+    from types import SimpleNamespace
+    courses = cached_value(
+        "ref:courses_light", 30.0,
+        lambda: [SimpleNamespace(id=c.id, name=c.name) for c in
+                 Course.query.options(db.lazyload(Course.subjects)).order_by(Course.name).all()],
+    )
     return render_template("batches/list.html", page=page, counts=counts, q=q, status=status, course_id=course_id,
-                           branch_id=branch_id, courses=Course.query.order_by(Course.name).all(),
-                           branches=Branch.query.order_by(Branch.name).all() if current_user.is_owner else [],
+                           branch_id=branch_id, courses=courses,
+                           branches=cached_branches() if current_user.is_owner else [],
                            args=args, statuses=BATCH_STATUSES, schedule_text=svc.schedule_text)
 
 

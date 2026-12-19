@@ -27,9 +27,14 @@ def list_students():
     class_name = (request.args.get("class_name") or "").strip()
     branch_id = request.args.get("branch", type=int)
 
+    from app.utils.fast_cache import fast_paginate, cached_value, cached_branches
     base = scope_to_branch(Student.query, Student)
-    classes = [c for (c,) in scope_to_branch(db.session.query(Student.class_name), Student)
-               .distinct().order_by(Student.class_name).all()]
+    classes_key = ("stu_classes", current_user.branch_id if not current_user.is_owner else None)
+    classes = cached_value(
+        classes_key, 30.0,
+        lambda: [c for (c,) in scope_to_branch(db.session.query(Student.class_name), Student)
+                 .distinct().order_by(Student.class_name).all()],
+    )
     query = base
     if current_user.is_owner and branch_id:
         query = query.filter(Student.branch_id == branch_id)
@@ -42,10 +47,12 @@ def list_students():
         query = query.filter(Student.status == status)
     if class_name:
         query = query.filter(Student.class_name == class_name)
-    page = query.options(db.lazyload(Student.session), db.lazyload(Student.user)).order_by(Student.full_name).paginate(
-        page=request.args.get("page", 1, type=int), per_page=20, error_out=False)
+    page = fast_paginate(
+        query.options(db.lazyload(Student.session), db.lazyload(Student.user)).order_by(Student.full_name),
+        page=request.args.get("page", 1, type=int), per_page=20,
+    )
     args = {k: v for k, v in request.args.items() if k != "page" and v}
-    branches = Branch.query.order_by(Branch.name).all() if current_user.is_owner else []
+    branches = cached_branches() if current_user.is_owner else []
     return render_template("students/list.html", page=page, q=q, status=status, class_name=class_name,
                            classes=classes, branch_id=branch_id, branches=branches, args=args,
                            statuses=STUDENT_STATUSES)

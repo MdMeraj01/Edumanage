@@ -31,6 +31,8 @@ def create_app(config_name=None):
     mail.init_app(app)
 
     from app import models  # noqa: F401  (register models for migrations)
+    from app.utils.fast_cache import install_session_invalidation
+    install_session_invalidation()
     _register_blueprints(app)
     _register_hooks(app)
     _register_errors(app)
@@ -107,6 +109,28 @@ def _register_blueprints(app):
 
 
 def _register_hooks(app):
+    _SKIP_PAGE_CACHE_PREFIXES = ("/auth/", "/ai/", "/verify/", "/notifications/", "/push/", "/media/", "/site-media/", "/static/", "/pwa/")
+
+    @app.before_request
+    def fast_page_cache_hit():
+        if app.testing or request.method != "GET":
+            return None
+        from flask import session, Response
+        uid = session.get("_user_id")
+        if not uid or session.get("_flashes") or request.args.get("download") == "1":
+            return None
+        p = request.path or "/"
+        if p.startswith(_SKIP_PAGE_CACHE_PREFIXES) or p.endswith((".pdf", ".xlsx", ".csv", ".png", ".jpg")):
+            return None
+        from app.utils.fast_cache import cached_get_response, get_version
+        key = ("page", str(uid), session.get("csrf_token", ""), request.full_path, get_version())
+        body = cached_get_response(key, ttl_seconds=90.0)
+        if body is not None:
+            resp = Response(body, status=200, mimetype="text/html")
+            resp.headers["X-Em-Cache"] = "HIT"
+            return resp
+        return None
+
     @app.before_request
     def force_password_change():
         if (current_user.is_authenticated and current_user.must_change_password
@@ -208,6 +232,22 @@ def _register_hooks(app):
             resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         if request.endpoint in ("auth.login", "auth.change_password"):
             resp.headers.setdefault("Cache-Control", "no-store")
+        return resp
+
+    @app.after_request
+    def store_fast_page_cache(resp):
+        if (not app.testing and request.method == "GET" and resp.status_code == 200
+                and not resp.direct_passthrough and (resp.mimetype or "").lower() == "text/html"
+                and "X-Em-Cache" not in resp.headers and "Content-Encoding" not in resp.headers):
+            from flask import session
+            uid = session.get("_user_id")
+            p = request.path or "/"
+            if (uid and not session.get("_flashes") and request.args.get("download") != "1"
+                    and not p.startswith(_SKIP_PAGE_CACHE_PREFIXES)
+                    and not p.endswith((".pdf", ".xlsx", ".csv"))):
+                from app.utils.fast_cache import store_get_response, get_version
+                key = ("page", str(uid), session.get("csrf_token", ""), request.full_path, get_version())
+                store_get_response(key, resp.get_data(), ttl_seconds=90.0)
         return resp
 
 

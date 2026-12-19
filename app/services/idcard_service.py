@@ -56,8 +56,8 @@ def card_version(card, person=None, inst=None):
     if person is None:
         person = get_person(card.person_kind, card.person_id)
     if inst is None:
-        from app.models import Institute
-        inst = Institute.query.first()
+        from app.utils.fast_cache import cached_institute_meta
+        inst = cached_institute_meta()
     p_ts = int(person.updated_at.timestamp()) if person and getattr(person, "updated_at", None) else 0
     p_photo = (getattr(person, "photo", None) or "")[:8]
     i_ts = int(inst.updated_at.timestamp()) if inst and getattr(inst, "updated_at", None) else 0
@@ -94,7 +94,10 @@ def people_page(kind, user, q="", class_name="", status="active", branch_id=None
     if q:
         code = getattr(model, KINDS[kind]["code"])
         query = query.filter(db.or_(model.full_name.ilike(f"%{q}%"), code.ilike(f"%{q}%")))
-    return query.order_by(model.full_name).paginate(page=page, per_page=per_page, error_out=False)
+    from app.utils.fast_cache import fast_paginate
+    if kind == "student":
+        query = query.options(db.lazyload(Student.session), db.lazyload(Student.user))
+    return fast_paginate(query.order_by(model.full_name), page=page, per_page=per_page)
 
 
 def issue_card(kind, person, user, reason=None, replace=False, old_status="replaced"):

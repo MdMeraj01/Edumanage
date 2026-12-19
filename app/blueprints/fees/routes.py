@@ -62,12 +62,13 @@ def index():
     if current_user.is_owner and branch_id:
         pq = pq.filter(Payment.branch_id == branch_id)
     recent = pq.order_by(Payment.created_at.desc()).limit(8).all()
+    from app.utils.fast_cache import cached_branches
     return render_template(
         "fees/index.html", q=q, found=found, recent=recent, branch_id=branch_id,
         today_total=svc.collection_between(today, today, branch_id),
         month_total=svc.collection_between(today.replace(day=1), today, branch_id),
         outstanding=total, overdue=overdue_amt, overdue_students=overdue_students,
-        branches=Branch.query.order_by(Branch.name).all() if current_user.is_owner else [])
+        branches=cached_branches() if current_user.is_owner else [])
 
 
 # ------------------------------------------------------------------ one student

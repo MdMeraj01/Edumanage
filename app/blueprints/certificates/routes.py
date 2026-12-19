@@ -43,9 +43,10 @@ def index():
     q, branch_id = request.args.get("q", "").strip(), request.args.get("branch", type=int)
     page = svc.certificates_page(current_user, cert_type, status, q, branch_id, request.args.get("page", 1, type=int))
     args = {k: v for k, v in request.args.items() if k != "page" and v}
+    from app.utils.fast_cache import cached_branches
     return render_template("certificates/index.html", page=page, args=args, cert_type=cert_type, status=status, q=q,
                            branch_id=branch_id, types=svc.TYPE_CHOICES, type_label=svc.type_label,
-                           branches=Branch.query.order_by(Branch.name).all() if current_user.is_owner else [])
+                           branches=cached_branches() if current_user.is_owner else [])
 
 
 @bp.route("/new")

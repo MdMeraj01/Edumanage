@@ -41,7 +41,7 @@
   });
 
   // ---------------------------------------------------------------- Instant prefetch + soft navigation
-  var CACHE_TTL_MS = 8000;
+  var CACHE_TTL_MS = 30000;
   var MAX_CACHE = 16;
   var pageCache = new Map(); // url -> { at, promise }
   var loadedExternalScripts = new Set();
@@ -104,7 +104,7 @@
     fetchPageHtml(a.href).catch(function () {});
   }
 
-  document.addEventListener("pointerover", function (e) {
+  document.addEventListener("pointerdown", function (e) {
     var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
     if (a) warmUrl(a);
   }, { passive: true });

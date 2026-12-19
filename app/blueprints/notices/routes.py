@@ -35,8 +35,9 @@ def _date(text):
 @bp.route("/")
 @permission_required("notices.view")
 def index():
+    from app.utils.fast_cache import fast_paginate
     q = svc.visible_query(current_user)
-    page = q.paginate(page=request.args.get("page", 1, type=int), per_page=15, error_out=False)
+    page = fast_paginate(q, page=request.args.get("page", 1, type=int), per_page=15)
     return render_template("notices/index.html", page=page, today=svc.today(), can_manage=svc.can_manage,
                            can_post=current_user.role_name in ADMIN and current_user.has_permission("notices.create"),
                            args={})
