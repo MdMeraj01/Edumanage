@@ -74,7 +74,10 @@
 
       <div class="auth-card-foot">
         <div class="auth-roles">Student · Parent · Teacher · Office</div>
-        <a class="auth-foot-home" href="{{ url_for('home') }}">&larr; Back to public website</a>
+        <div class="d-flex flex-wrap justify-content-center gap-3 mt-1">
+          <a class="auth-foot-home" href="{{ url_for('home') }}">&larr; Back to public website</a>
+          <a class="auth-foot-home" href="{{ url_for('pwa.install_app') }}"><i class="bi bi-phone"></i> Download mobile app</a>
+        </div>
       </div>
     </div>
   </section>

@@ -178,11 +178,14 @@
   }
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault(); installEvent = e; refreshUI();
+    document.dispatchEvent(new CustomEvent("em:install-ready", { detail: { installable: true } }));
     var bar = document.getElementById("installBar");
-    if (bar && userId && !recently("edu.installLater", 7)) { bar.hidden = false; }
+    if (bar && !recently("edu.installLater", 7)) { bar.hidden = false; }
   });
   window.addEventListener("appinstalled", function () {
-    installEvent = null; var bar = document.getElementById("installBar"); if (bar) { bar.hidden = true; } refreshUI();
+    installEvent = null; var bar = document.getElementById("installBar"); if (bar) { bar.hidden = true; }
+    document.dispatchEvent(new CustomEvent("em:installed"));
+    refreshUI();
   });
 
   // ---------------------------------------------------------------- settings page (and any button with these attributes)
@@ -285,5 +288,5 @@
     });
   }
 
-  window.EduApp = { enable: enable, disable: disable, state: state, install: install, setBadge: setBadge };
+  window.EduApp = { enable: enable, disable: disable, state: state, install: install, installable: installable, isIOS: function () { return isIOS; }, isStandalone: function () { return standalone; }, setBadge: setBadge };
 })();

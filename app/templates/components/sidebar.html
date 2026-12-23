@@ -130,6 +130,9 @@
 {% if role == 'owner' and current_user.has_permission('website.view') %}
   {% set sec_settings = sec_settings + [('Website', 'bi-globe2', 'cms.index', 'cms.')] %}
 {% endif %}
+{% if role in ['owner', 'branch_admin'] %}
+  {% set sec_settings = sec_settings + [('QR & App Download', 'bi-qr-code', 'pwa.qr_center', 'pwa.qr_')] %}
+{% endif %}
 {% if role == 'owner' %}
   {% set sec_settings = sec_settings + [
     ('Branches', 'bi-diagram-3', 'branches.list_branches', 'branches.'),

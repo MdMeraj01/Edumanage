@@ -1,0 +1,140 @@
+{% extends "base/admin_base.html" %}
+{% block page_title %}QR Codes &amp; App Download{% endblock %}
+{% block head %}
+<style>
+  .qr-card-frame {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border-radius: 14px;
+  }
+  .qr-preview-box {
+    background: #fff;
+    border: 1px solid #d7e1eb;
+    border-radius: 12px;
+    padding: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: .5rem auto .75rem;
+  }
+  .qr-preview-box img {
+    width: 220px;
+    height: 220px;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+  .qr-url-pill {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: .4rem .6rem;
+    font-size: .78rem;
+    color: #475569;
+    word-break: break-all;
+  }
+  @media print {
+    .sidebar-col, .topbar, .em-nav-progress, #em-nav-progress, .d-print-none, .em-install-bar { display: none !important; }
+    .shell, .main-col, .content { display: block !important; margin: 0 !important; padding: 0 !important; width: 100% !important; }
+    .qr-print-grid { display: grid !important; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .qr-print-item { break-inside: avoid; page-break-inside: avoid; }
+    body.printing-single .qr-print-grid { display: block !important; }
+    body.printing-single .qr-print-item:not(.is-print-target) { display: none !important; }
+    body.printing-single .qr-print-item.is-print-target { max-width: 440px; margin: 24px auto; }
+  }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>QR Codes &amp; App Download</h1>
+    <div class="text-muted small">Download PNG, A4 print posters (PDF), or print directly for your website, login portal, and mobile app.</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 d-print-none">
+    <a class="btn btn-em" href="{{ url_for('pwa.qr_pdf', kind='all', download='1') }}">
+      <i class="bi bi-file-earmark-pdf"></i> Download All Posters (PDF)
+    </a>
+    <button type="button" class="btn btn-outline-secondary" onclick="printAllQRs()">
+      <i class="bi bi-printer"></i> Print All
+    </button>
+  </div>
+</div>
+
+<div class="row g-3 qr-print-grid">
+  {% for c in cards %}
+  <div class="col-12 col-md-6 col-xl-4 qr-print-item" data-qr-key="{{ c.key }}">
+    <div class="panel-card qr-card-frame text-center">
+      <div>
+        <span class="badge text-bg-light border text-dark mb-2">
+          <i class="bi {{ c.icon }}"></i> {{ c.badge }}
+        </span>
+        <h2 class="h5 fw-bold mb-1">{{ c.title }}</h2>
+        <p class="small text-muted mb-2">{{ c.subtitle }}</p>
+      </div>
+
+      <div class="qr-preview-box">
+        <img src="{{ url_for('pwa.qr_png', kind=c.key) }}" alt="{{ c.title }} QR code" loading="lazy">
+      </div>
+
+      <p class="small fw-semibold mb-1">{{ c.scan_hint }}</p>
+      <p class="small text-muted mb-2">{{ c.extra_note }}</p>
+      <div class="qr-url-pill mb-3">{{ c.url }}</div>
+
+      <div class="mt-auto d-flex flex-wrap justify-content-center gap-2 d-print-none">
+        <a class="btn btn-sm btn-em" href="{{ url_for('pwa.qr_png', kind=c.key, download='1') }}">
+          <i class="bi bi-download"></i> Download PNG
+        </a>
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('pwa.qr_pdf', kind=c.key, download='1') }}">
+          <i class="bi bi-file-earmark-pdf"></i> Poster PDF
+        </a>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="printSingleQR('{{ c.key }}')">
+          <i class="bi bi-printer"></i> Print
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyQrLink(this, '{{ c.url }}')">
+          <i class="bi bi-clipboard"></i> Copy Link
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="panel-card mt-4 d-print-none">
+  <h2 class="h6 fw-bold mb-1"><i class="bi bi-phone"></i> How the Mobile App Download QR works</h2>
+  <ul class="small text-muted mb-0">
+    <li><strong>Android (Chrome / Edge / Samsung):</strong> Scanning the <em>Download Mobile App</em> QR opens the prompt asking <em>"Download this app?"</em> and installs the app directly to their phone.</li>
+    <li><strong>iPhone &amp; iPad (Safari):</strong> Scanning shows the iOS prompt guiding them to tap <strong>Share &rarr; Add to Home Screen</strong> so the app icon downloads onto their iPhone.</li>
+    <li>Once installed, tapping the app icon opens directly into the <strong>Management System Login / Dashboard</strong>.</li>
+  </ul>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+  function printAllQRs() {
+    document.body.classList.remove("printing-single");
+    document.querySelectorAll(".qr-print-item").forEach(function (el) { el.classList.remove("is-print-target"); });
+    window.print();
+  }
+  function printSingleQR(key) {
+    document.body.classList.add("printing-single");
+    document.querySelectorAll(".qr-print-item").forEach(function (el) {
+      el.classList.toggle("is-print-target", el.dataset.qrKey === key);
+    });
+    var cleanup = function () {
+      document.body.classList.remove("printing-single");
+      document.querySelectorAll(".qr-print-item").forEach(function (el) { el.classList.remove("is-print-target"); });
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+  }
+  function copyQrLink(btn, url) {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { return; }
+    navigator.clipboard.writeText(url).then(function () {
+      var old = btn.innerHTML;
+      btn.innerHTML = '<i class="bi bi-check2"></i> Copied';
+      setTimeout(function () { btn.innerHTML = old; }, 1800);
+    });
+  }
+</script>
+{% endblock %}

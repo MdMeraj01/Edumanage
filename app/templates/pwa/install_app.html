@@ -1,0 +1,260 @@
+{% extends "base/base.html" %}
+{% block title %}Download App · {{ inst_name }}{% endblock %}
+{% block head %}
+<style>
+  .app-dl-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 1rem;
+    background: linear-gradient(160deg, #f3f7f8 0%, #eef2f7 100%);
+  }
+  .app-dl-card {
+    width: 100%;
+    max-width: 460px;
+    background: #fff;
+    border: 1px solid #dde4ee;
+    border-radius: 20px;
+    padding: 1.75rem 1.5rem;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, .08);
+  }
+  .app-dl-icon {
+    width: 76px;
+    height: 76px;
+    border-radius: 18px;
+    box-shadow: 0 8px 20px rgba(14, 124, 123, .22);
+  }
+  .app-step-list {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1rem 1.1rem;
+    text-align: left;
+  }
+  .app-step-list ol { margin: 0; padding-left: 1.2rem; }
+  .app-step-list li + li { margin-top: .5rem; }
+  .app-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .4rem;
+    margin-bottom: 1rem;
+  }
+  .app-pill {
+    font-size: .78rem;
+    font-weight: 600;
+    padding: .25rem .65rem;
+    border-radius: 999px;
+    background: #eff6f6;
+    color: #0e7c7b;
+    border: 1px solid #cbe6e5;
+  }
+</style>
+{% endblock %}
+{% block body %}
+<main class="app-dl-wrap">
+  <section class="app-dl-card text-center">
+    <img src="{{ url_for('pwa.icon', name='192.png') }}" alt="{{ inst_name }}" class="app-dl-icon mb-3">
+    <div class="app-pill-row">
+      <span class="app-pill"><i class="bi bi-android2"></i> Android</span>
+      <span class="app-pill"><i class="bi bi-apple"></i> iPhone &amp; iPad</span>
+      <span class="app-pill"><i class="bi bi-laptop"></i> Desktop</span>
+    </div>
+    <h1 class="h4 fw-bold mb-1">{{ inst_name }} App</h1>
+    <p class="text-muted small mb-4">{{ inst_tagline }}</p>
+
+    <div id="stateAlready" class="alert alert-success text-start small" hidden>
+      <i class="bi bi-check-circle-fill"></i> <strong>App is already installed</strong> on this device. Open it anytime from your Home Screen.
+    </div>
+
+    <div id="permissionBox" class="p-3 rounded-4 border bg-light mb-3">
+      <div class="fw-bold mb-1"><i class="bi bi-download text-primary"></i> Download this app?</div>
+      <p class="small text-muted mb-3">Install {{ inst_name }} on your phone for 1-tap login, attendance, fees, results &amp; instant notifications.</p>
+      <button type="button" class="btn btn-em w-100 btn-lg" id="btnInstallDirect">
+        <i class="bi bi-download"></i> Download this App
+      </button>
+    </div>
+
+    <div id="iosSafariSteps" class="app-step-list small mb-3" hidden>
+      <div class="fw-bold mb-2"><i class="bi bi-apple"></i> Download on iPhone / iPad (Safari):</div>
+      <ol>
+        <li>Tap the <strong>Share</strong> icon <i class="bi bi-box-arrow-up"></i> at the bottom of Safari.</li>
+        <li>Scroll down and tap <strong>Add to Home Screen</strong> <i class="bi bi-plus-square"></i>.</li>
+        <li>Tap <strong>Add</strong> — the {{ inst_name }} app icon will download to your Home Screen.</li>
+      </ol>
+    </div>
+
+    <div id="iosOtherBrowser" class="app-step-list small mb-3" hidden>
+      <div class="fw-bold text-danger mb-1"><i class="bi bi-compass"></i> Open in Safari to Download on iPhone</div>
+      <p class="mb-2 text-muted">iPhone only installs web apps from Apple Safari. Copy this link and open it in <strong>Safari</strong>:</p>
+      <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="copyAppLinkBtn">
+        <i class="bi bi-clipboard"></i> Copy App Link for Safari
+      </button>
+    </div>
+
+    <div id="androidFallback" class="app-step-list small mb-3" hidden>
+      <div class="fw-bold mb-1"><i class="bi bi-android2"></i> Download on Android:</div>
+      <p class="mb-2 text-muted" id="androidFallbackMsg">Tap the browser menu (<strong>⋮</strong>) in Chrome/Edge and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+      <a id="openInChromeBtn" class="btn btn-outline-secondary btn-sm w-100" hidden>
+        <i class="bi bi-browser-chrome"></i> Open in Chrome to Install
+      </a>
+    </div>
+
+    <div id="installResultMsg" class="small fw-semibold mb-3" hidden></div>
+
+    <div class="d-grid gap-2 mt-3 pt-3 border-top">
+      <a class="btn btn-outline-primary" href="{{ url_for('auth.login') }}">
+        <i class="bi bi-box-arrow-in-right"></i> Open Management Login
+      </a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('home') }}">
+        <i class="bi bi-globe2"></i> Visit Public Website
+      </a>
+    </div>
+  </section>
+</main>
+
+<div class="modal fade" id="downloadPromptModal" tabindex="-1" aria-labelledby="downloadPromptTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content text-center p-3">
+      <div class="modal-body">
+        <img src="{{ url_for('pwa.icon', name='96.png') }}" width="68" height="68" alt="" class="mb-3 rounded-4">
+        <h2 class="h5 fw-bold" id="downloadPromptTitle">Download this app?</h2>
+        <p class="text-muted small mb-3" id="downloadPromptDesc">
+          Allow downloading <strong>{{ inst_name }}</strong> onto your phone for quick login and live alerts.
+        </p>
+        <button type="button" class="btn btn-em w-100 mb-2" id="modalInstallYes">
+          <i class="bi bi-download"></i> Yes, Download this App
+        </button>
+        <button type="button" class="btn btn-link text-muted w-100" data-bs-dismiss="modal">Not now</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    var ua = navigator.userAgent || "";
+    var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var isAndroid = /android/i.test(ua);
+    var isSafari = isIOS && /safari/i.test(ua) && !/crios|fxios|edgios|opios|fban|fbav|instagram|whatsapp/i.test(ua);
+    var isInApp = /wv|fban|fbav|instagram|whatsapp|line|snapchat/i.test(ua);
+    var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+
+    var btnDirect = document.getElementById("btnInstallDirect");
+    var modalEl = document.getElementById("downloadPromptModal");
+    var modalYes = document.getElementById("modalInstallYes");
+    var boxAlready = document.getElementById("stateAlready");
+    var boxPerm = document.getElementById("permissionBox");
+    var boxIosSafari = document.getElementById("iosSafariSteps");
+    var boxIosOther = document.getElementById("iosOtherBrowser");
+    var boxAndroid = document.getElementById("androidFallback");
+    var androidMsg = document.getElementById("androidFallbackMsg");
+    var chromeBtn = document.getElementById("openInChromeBtn");
+    var resMsg = document.getElementById("installResultMsg");
+    var modalShown = false;
+
+    function say(text, cls) {
+      resMsg.textContent = text;
+      resMsg.className = "small fw-semibold mb-3 " + (cls || "text-success");
+      resMsg.hidden = false;
+    }
+
+    function showPermissionModal() {
+      if (standalone || modalShown || !modalEl || !window.bootstrap) return;
+      modalShown = true;
+      if (isIOS) {
+        document.getElementById("downloadPromptDesc").textContent =
+          isSafari
+            ? "Tap 'Yes, Download this App' to see how to add this app to your iPhone Home Screen."
+            : "Open this page in Safari on your iPhone to download and add it to your Home Screen.";
+      }
+      window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    function triggerDownload() {
+      if (window.EduApp && window.EduApp.installable && window.EduApp.installable()) {
+        return window.EduApp.install().then(function (accepted) {
+          if (accepted) {
+            say("Downloading app to your device...", "text-success");
+            boxAndroid.hidden = true;
+          } else {
+            say("Download cancelled. Tap the button anytime to try again.", "text-muted");
+          }
+        });
+      }
+      if (isIOS) {
+        if (isSafari) {
+          boxIosSafari.hidden = false;
+          boxIosSafari.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } else {
+          boxIosOther.hidden = false;
+          boxIosOther.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+        return Promise.resolve();
+      }
+      boxAndroid.hidden = false;
+      if (isAndroid && isInApp) {
+        androidMsg.innerHTML = "You opened this inside an in-app browser. Tap <strong>⋮</strong> (top right) &rarr; <strong>Open in Chrome</strong>, then tap <strong>Download this App</strong>.";
+        var cleanUrl = location.href.replace(/^https?:\/\//, "");
+        var scheme = location.protocol === "https:" ? "https" : "http";
+        chromeBtn.href = "intent://" + cleanUrl + "#Intent;scheme=" + scheme + ";package=com.android.chrome;end";
+        chromeBtn.hidden = false;
+      }
+      boxAndroid.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return Promise.resolve();
+    }
+
+    if (standalone) {
+      boxAlready.hidden = false;
+      boxPerm.hidden = true;
+    } else {
+      if (isIOS) {
+        if (isSafari) boxIosSafari.hidden = false;
+        else boxIosOther.hidden = false;
+      }
+      setTimeout(function () {
+        if (window.EduApp && window.EduApp.installable && window.EduApp.installable()) {
+          showPermissionModal();
+        } else if (isIOS || isAndroid) {
+          showPermissionModal();
+        }
+      }, 650);
+    }
+
+    document.addEventListener("em:install-ready", function () {
+      boxAndroid.hidden = true;
+      showPermissionModal();
+    });
+
+    document.addEventListener("em:installed", function () {
+      boxAlready.hidden = false;
+      boxPerm.hidden = true;
+      boxAndroid.hidden = true;
+      say("App installed! Look for it on your Home Screen.", "text-success");
+    });
+
+    if (btnDirect) btnDirect.addEventListener("click", triggerDownload);
+    if (modalYes) {
+      modalYes.addEventListener("click", function () {
+        if (modalEl && window.bootstrap) {
+          window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+        }
+        triggerDownload();
+      });
+    }
+
+    var copyBtn = document.getElementById("copyAppLinkBtn");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(location.href).then(function () {
+            copyBtn.innerHTML = '<i class="bi bi-check2"></i> Link Copied! Paste in Safari';
+          });
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

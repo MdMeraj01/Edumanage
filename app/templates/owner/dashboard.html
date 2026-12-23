@@ -83,7 +83,10 @@
 
 <div class="page-head">
   <h2 class="h5 fw-bold m-0">Branches</h2>
-  <a class="btn btn-em btn-sm" href="{{ url_for('branches.new_branch') }}"><i class="bi bi-plus-lg"></i> Add branch</a>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('pwa.qr_center') }}"><i class="bi bi-qr-code"></i> QR &amp; App Download</a>
+    <a class="btn btn-em btn-sm" href="{{ url_for('branches.new_branch') }}"><i class="bi bi-plus-lg"></i> Add branch</a>
+  </div>
 </div>
 <div class="row g-3 mb-4">
   {% for b in branches %}

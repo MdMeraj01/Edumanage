@@ -7,7 +7,10 @@ import re
 import textwrap
 from functools import lru_cache
 from flask import Blueprint, Response, current_app, render_template, request, abort, url_for
-from app.models import Institute, InstituteSetting
+from app.models import Institute, InstituteSetting, OWNER, BRANCH_ADMIN
+from app.utils.decorators import role_required
+from app.utils.file_upload import pdf_attachment_response
+from app.utils.qr import public_url, build_qr_png, build_qr_poster_pdf
 
 bp = Blueprint("pwa", __name__)
 TEAL = (14, 124, 123, 255)
@@ -251,3 +254,102 @@ def share_card():
     resp.headers["Cache-Control"] = "public, max-age=3600"
     resp.set_etag(hashlib.md5(data).hexdigest())
     return resp.make_conditional(request)
+
+
+# ---------------------------------------------------------------- public install & Owner/Branch Admin QR Center
+def _portal_qr_cards():
+    return [
+        {
+            "key": "website",
+            "badge": "Public Website",
+            "icon": "bi-globe2",
+            "title": "Public Institute Website",
+            "subtitle": "Courses, admissions enquiry, faculty, results & gallery",
+            "scan_hint": "Scan to visit our official website",
+            "extra_note": "Share on brochures, banners, WhatsApp & notice boards.",
+            "url": public_url("home"),
+            "filename": "website-qr",
+        },
+        {
+            "key": "login",
+            "badge": "Management System",
+            "icon": "bi-shield-lock",
+            "title": "Management System Login",
+            "subtitle": "Direct sign-in for students, parents, teachers, staff & admins",
+            "scan_hint": "Scan to sign in to the management portal",
+            "extra_note": "Works for Owner, Branch Admin, Teacher, Staff, Student & Parent.",
+            "url": public_url("auth.login"),
+            "filename": "management-login-qr",
+        },
+        {
+            "key": "app",
+            "badge": "Android & iPhone App",
+            "icon": "bi-phone",
+            "title": "Download Mobile App",
+            "subtitle": "Shows 'Download this app' prompt on Android & iPhone",
+            "scan_hint": "Scan to download & install the app (Android / iPhone)",
+            "extra_note": "Android: tap Download App · iPhone Safari: Share -> Add to Home Screen",
+            "url": public_url("pwa.install_app"),
+            "filename": "download-app-qr",
+        },
+    ]
+
+
+@bp.route("/install-app")
+def install_app():
+    """Public landing page when scanning the App Download QR (prompts Android & iPhone install)."""
+    name, logo, tagline, color = _share_meta()
+    return render_template(
+        "pwa/install_app.html",
+        inst_name=name,
+        inst_logo=logo,
+        inst_tagline=tagline,
+        primary_color=color,
+    )
+
+
+@bp.route("/portal-qr")
+@role_required(OWNER, BRANCH_ADMIN)
+def qr_center():
+    """Owner & Branch Admin QR Center for Public Website, Management Login & App Download."""
+    cards = _portal_qr_cards()
+    return render_template("pwa/qr_center.html", cards=cards)
+
+
+@bp.route("/portal-qr/<kind>.png")
+@role_required(OWNER, BRANCH_ADMIN)
+def qr_png(kind):
+    card = next((c for c in _portal_qr_cards() if c["key"] == kind), None)
+    if not card:
+        abort(404)
+    download = request.args.get("download") == "1"
+    inst_name, _ = _institute()
+    data = build_qr_png(
+        card["url"],
+        title=card["title"],
+        subtitle=card["scan_hint"],
+        institute_name=inst_name,
+        branded=download,
+    )
+    headers = {"Cache-Control": "no-store"}
+    if download:
+        headers["Content-Disposition"] = f'attachment; filename="{card["filename"]}.png"'
+    return Response(data, mimetype="image/png", headers=headers)
+
+
+@bp.route("/portal-qr/<kind>.pdf")
+@role_required(OWNER, BRANCH_ADMIN)
+def qr_pdf(kind):
+    all_cards = _portal_qr_cards()
+    if kind == "all":
+        selected = all_cards
+        out_name = "portal-qr-posters.pdf"
+    else:
+        match = next((c for c in all_cards if c["key"] == kind), None)
+        if not match:
+            abort(404)
+        selected = [match]
+        out_name = f"{match['filename']}.pdf"
+    inst = Institute.query.first()
+    pdf_bytes = build_qr_poster_pdf(selected, inst=inst)
+    return pdf_attachment_response(pdf_bytes, out_name)
