@@ -144,6 +144,7 @@ def _hash(endpoint):
 
 def save_subscription(user, data, user_agent=None):
     """Create or re-assign a device. A phone shared by two people always belongs to the one who is signed in now."""
+    uid = user.id
     endpoint = (data.get("endpoint") or "").strip()
     keys = data.get("keys") or {}
     p256dh, auth = (keys.get("p256dh") or "").strip(), (keys.get("auth") or "").strip()
@@ -151,15 +152,23 @@ def save_subscription(user, data, user_agent=None):
         raise ValueError("This device cannot receive notifications.")
     if not (20 <= len(p256dh) <= 200 and 8 <= len(auth) <= 100):
         raise ValueError("The device sent incomplete notification keys.")
-    sub = PushSubscription.query.filter_by(endpoint_hash=_hash(endpoint)).first()
+    with db.session.no_autoflush:
+        sub = PushSubscription.query.filter_by(endpoint_hash=_hash(endpoint)).first()
     if sub is None:
-        sub = PushSubscription(endpoint_hash=_hash(endpoint), endpoint=endpoint)
+        sub = PushSubscription(
+            endpoint_hash=_hash(endpoint),
+            endpoint=endpoint,
+            user_id=uid,
+            p256dh=p256dh,
+            auth=auth,
+        )
         db.session.add(sub)
-    sub.user_id, sub.p256dh, sub.auth = user.id, p256dh, auth
+    else:
+        sub.user_id, sub.p256dh, sub.auth = uid, p256dh, auth
     sub.device, sub.failures, sub.last_error = device_name(user_agent), 0, None
     db.session.flush()
-    extra = (PushSubscription.query.filter_by(user_id=user.id).order_by(PushSubscription.updated_at.desc(),
-                                                                         PushSubscription.id.desc())
+    extra = (PushSubscription.query.filter_by(user_id=uid).order_by(PushSubscription.updated_at.desc(),
+                                                                    PushSubscription.id.desc())
              .offset(MAX_DEVICES_PER_USER).all())
     for old in extra:
         db.session.delete(old)

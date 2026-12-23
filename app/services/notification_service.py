@@ -144,8 +144,8 @@ def safely(fn, *args, **kwargs):
 
 
 # ---------------------------------------------------------------- reading
-def unread_count(user_id):
-    if current_app and not current_app.testing:
+def unread_count(user_id, fresh=False):
+    if current_app and not current_app.testing and not fresh:
         hit = _UNREAD_CACHE.get(user_id)
         now = time.monotonic()
         if hit and now < hit[0]:

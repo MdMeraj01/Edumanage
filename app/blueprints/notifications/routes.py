@@ -41,7 +41,7 @@ def count():
     cannot receive push still see new items within a minute."""
     latest = (Notification.query.filter_by(user_id=current_user.id, is_read=False)
               .order_by(Notification.id.desc()).first())
-    payload = {"unread": svc.unread_count(current_user.id), "latest": None}
+    payload = {"unread": svc.unread_count(current_user.id, fresh=True), "latest": None}
     if latest:
         payload["latest"] = {"id": latest.id, "title": latest.title, "body": latest.body or "", "kind": latest.kind,
                              "url": f"/notifications/{latest.id}/go"}
