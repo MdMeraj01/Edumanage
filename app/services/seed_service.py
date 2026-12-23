@@ -32,7 +32,10 @@ def seed_all():
     # institute (single)
     inst = Institute.query.first()
     if not inst:
-        inst = Institute(name=os.getenv("INSTITUTE_NAME", "My Tuition Institute"))
+        inst = Institute(
+            name=os.getenv("INSTITUTE_NAME", "EduManage"),
+            tagline=os.getenv("INSTITUTE_TAGLINE", "Learn Smart. Lead Tomorrow."),
+        )
         db.session.add(inst)
         db.session.flush()
         summary.append("institute created")

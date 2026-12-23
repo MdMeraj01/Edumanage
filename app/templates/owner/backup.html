@@ -1,0 +1,173 @@
+{% extends "base/admin_base.html" %}
+{% block page_title %}System Backup &amp; Restore{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>System Backup &amp; Restore</h1>
+    <div class="text-muted small">Full snapshot of all {{ overview.tables }} management tables (students, fees, attendance, exams, users, settings, CMS) and uploaded files.</div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="panel-card h-100">
+      <div class="stat-value fs-4">{{ overview.dialect }}</div>
+      <div class="stat-label">Database engine</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="panel-card h-100">
+      <div class="stat-value">{{ overview.rows }}</div>
+      <div class="stat-label">Total records ({{ overview.tables }} tables)</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="panel-card h-100">
+      <div class="stat-value">{{ overview.upload_files }}</div>
+      <div class="stat-label">Local uploaded files ({{ (overview.upload_bytes / 1024)|round(1) }} KB)</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="panel-card h-100">
+      <div class="stat-value">{{ backups|length }}</div>
+      <div class="stat-label">Saved server backups</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-6">
+    <div class="panel-card h-100">
+      <h2 class="h5 fw-bold mb-1"><i class="bi bi-download text-primary"></i> Create &amp; Download Backup</h2>
+      <p class="small text-muted mb-3">
+        Download a portable <code>.zip</code> archive directly to your computer/phone (safe off-site copy — never exposes <code>.env</code> secrets), or save a snapshot on the server.
+      </p>
+
+      <form method="post" action="{{ url_for('owner.backup_download') }}" class="mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="dl-scope">What to include</label>
+          <select class="form-select form-select-sm" id="dl-scope" name="include_uploads">
+            <option value="1" selected>Full System (Database + Local Uploaded Files)</option>
+            <option value="0">Database Only (Faster — all tables, fees, users, students &amp; Cloudinary links)</option>
+          </select>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="submit" class="btn btn-em">
+            <i class="bi bi-cloud-arrow-down"></i> Download Backup (.zip)
+          </button>
+          <button type="submit" formaction="{{ url_for('owner.backup_create') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-hdd"></i> Save Copy on Server
+          </button>
+        </div>
+      </form>
+
+      <div class="small text-muted border-top pt-2">
+        <strong>Tip:</strong> Download a Full Backup to Google Drive or your PC every week. Your images are also safely stored on Cloudinary.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="panel-card h-100">
+      <h2 class="h5 fw-bold mb-1"><i class="bi bi-arrow-counterclockwise text-danger"></i> Restore System from Backup</h2>
+      <p class="small text-muted mb-3">
+        Upload an EduManage <code>.zip</code> backup archive to restore all records and files. Checksum verification stops corrupted files before any change is made.
+      </p>
+
+      <form method="post" action="{{ url_for('owner.backup_restore') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="backup-file">Select backup <code>.zip</code> file</label>
+          <input class="form-control form-control-sm" type="file" id="backup-file" name="backup_file" accept=".zip" required>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="confirm-restore-upload" name="confirm_restore" value="1" required>
+          <label class="form-check-label small" for="confirm-restore-upload">
+            I understand restoring replaces current database records with the selected backup.
+          </label>
+        </div>
+        <button type="submit" class="btn btn-outline-danger"
+                data-confirm="Current database records will be replaced with this backup snapshot. Download a fresh backup first if needed."
+                data-title="Restore entire system?" data-ok-label="Yes, Restore">
+          <i class="bi bi-upload"></i> Upload &amp; Restore System
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="panel-card mb-4">
+  <h2 class="h5 fw-bold mb-2">Saved Backups on Server (<code>backups/</code>)</h2>
+  {% if backups %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>File</th>
+          <th>Type</th>
+          <th>Records</th>
+          <th>Files</th>
+          <th>Size</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in backups %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ b.filename }}</div>
+            {% if b.created_at %}<div class="small text-muted">{{ b.created_at }}</div>{% endif %}
+          </td>
+          <td>
+            <span class="badge text-bg-light border text-dark">
+              {{ 'Full' if b.include_uploads else 'DB Only' }}
+            </span>
+          </td>
+          <td>{{ b.total_rows if b.total_rows is not none else '—' }}</td>
+          <td>{{ b.file_count if b.file_count is not none else '—' }}</td>
+          <td>{{ (b.size_bytes / 1024)|round(1) }} KB</td>
+          <td class="text-end">
+            <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+              <a class="btn btn-sm btn-outline-primary" href="{{ url_for('owner.backup_file', filename=b.filename) }}">
+                <i class="bi bi-download"></i> Download
+              </a>
+              <form method="post" action="{{ url_for('owner.backup_restore') }}" class="m-0 d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="saved_name" value="{{ b.filename }}">
+                <input type="hidden" name="confirm_restore" value="1">
+                <button class="btn btn-sm btn-outline-warning"
+                        data-confirm="Replace current database with {{ b.filename }}?"
+                        data-title="Restore this backup?" data-ok-label="Restore">
+                  Restore
+                </button>
+              </form>
+              <form method="post" action="{{ url_for('owner.backup_delete', filename=b.filename) }}" class="m-0 d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-danger"
+                        data-confirm="Delete {{ b.filename }} from server?"
+                        data-title="Delete backup?" data-ok-label="Delete">
+                  Delete
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small mb-0">No server backups saved yet. Note: on ephemeral hosts (like Render Free), local <code>backups/</code> files reset after redeploy — always use <strong>Download Backup (.zip)</strong> to keep a safe copy on your computer or Google Drive.</p>
+  {% endif %}
+</div>
+
+<div class="panel-card">
+  <h2 class="h6 fw-bold mb-2"><i class="bi bi-clock-history"></i> Automatic / Scheduled Backup Commands</h2>
+  <ul class="small text-muted mb-0">
+    <li><strong>CLI Backup:</strong> Run <code>flask backup-create</code> (or <code>flask backup-create --db-only</code>) via cron / Windows Task Scheduler to create a snapshot automatically.</li>
+    <li><strong>CLI Restore:</strong> Run <code>flask backup-restore backups/&lt;file&gt;.zip --yes</code> to restore cleanly onto any fresh PostgreSQL or SQLite server (automatically resets PostgreSQL ID sequences).</li>
+    <li><strong>Hosting Note (Render):</strong> Render resets local server disk on redeploy, so either download <code>.zip</code> backups from this page weekly or turn on Render Managed PostgreSQL automated snapshots + Cloudinary (which already persists all photos).</li>
+  </ul>
+</div>
+{% endblock %}

@@ -336,3 +336,22 @@ def _register_cli(app):
         """Quick table creation (use `flask db upgrade` for real migrations)."""
         db.create_all()
         click.echo("Tables created.")
+
+    @app.cli.command("backup-create")
+    @click.option("--db-only", is_flag=True, help="Export database tables only without uploaded media files.")
+    def backup_create_cmd(db_only):
+        """Create a full system ZIP backup inside backups/."""
+        from app.services import backup_service
+        fn, size_b, m = backup_service.save_backup_to_disk(include_uploads=not db_only)
+        click.echo(f"Created {fn} ({size_b // 1024} KB, {m['total_rows']} rows, {m['file_count']} files).")
+
+    @app.cli.command("backup-restore")
+    @click.argument("zip_path")
+    @click.option("--yes", is_flag=True, help="Skip interactive confirmation prompt.")
+    def backup_restore_cmd(zip_path, yes):
+        """Restore the full system database and uploads from a backup .zip file."""
+        from app.services import backup_service
+        if not yes and not click.confirm("This replaces all current database records with the backup. Continue?"):
+            raise click.Abort()
+        summary = backup_service.restore_from_zip(zip_path)
+        click.echo(f"Restored {summary['rows']} rows across {summary['tables']} tables and {summary['files']} files.")

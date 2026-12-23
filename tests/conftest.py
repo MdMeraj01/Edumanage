@@ -9,6 +9,7 @@ from app.services.seed_service import seed_all
 def app(tmp_path):
     app = create_app("testing")
     app.config["UPLOAD_FOLDER"] = str(tmp_path)
+    app.config["BACKUP_FOLDER"] = str(tmp_path / "backups")
 
     @app.before_request
     def _fresh_login_state():

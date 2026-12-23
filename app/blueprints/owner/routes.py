@@ -1,4 +1,5 @@
-from flask import Blueprint, render_template
+from flask import Blueprint, Response, current_app, flash, redirect, render_template, request, send_file, url_for
+from flask_login import current_user
 from sqlalchemy import func
 from extensions import db
 from app.models import (Branch, User, Role, AcademicSession, AuditLog, BRANCH_ADMIN,
@@ -108,3 +109,111 @@ def ai_usage():
         by_user=sorted(by_user.items(), key=lambda x: -x[1])[:15],
         recent=logs_30d[:20],
     )
+
+
+# ------------------------------------------------------------------ Full System Backup & Restore
+@bp.route("/backup")
+@role_required("owner")
+def backup():
+    from app.services import backup_service
+    return render_template(
+        "owner/backup.html",
+        overview=backup_service.system_overview(),
+        backups=backup_service.list_backups(),
+    )
+
+
+@bp.route("/backup/download", methods=["POST"])
+@role_required("owner")
+def backup_download():
+    from app.services import backup_service
+    from app.services.audit_service import log_action
+    include_uploads = request.form.get("include_uploads") != "0"
+    filename, data, manifest = backup_service.create_backup_bytes(include_uploads=include_uploads)
+    log_action("backup.download", "system", 0,
+               f"{filename} ({manifest['total_rows']} rows, {manifest['file_count']} files)", user=current_user)
+    db.session.commit()
+    return Response(
+        data,
+        mimetype="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@bp.route("/backup/create", methods=["POST"])
+@role_required("owner")
+def backup_create():
+    from app.services import backup_service
+    from app.services.audit_service import log_action
+    include_uploads = request.form.get("include_uploads") != "0"
+    filename, size_bytes, manifest = backup_service.save_backup_to_disk(include_uploads=include_uploads)
+    log_action("backup.create", "system", 0,
+               f"{filename} ({manifest['total_rows']} rows, {manifest['file_count']} files, {size_bytes} B)",
+               user=current_user)
+    db.session.commit()
+    flash(f"Saved backup {filename} ({manifest['total_rows']} records, {manifest['file_count']} files).", "success")
+    return redirect(url_for("owner.backup"))
+
+
+@bp.route("/backup/file/<filename>")
+@role_required("owner")
+def backup_file(filename):
+    from app.services import backup_service
+    try:
+        path = backup_service.backup_file_path(filename)
+    except ValueError:
+        return ("Not found", 404)
+    return send_file(path, as_attachment=True, download_name=filename, mimetype="application/zip")
+
+
+@bp.route("/backup/delete/<filename>", methods=["POST"])
+@role_required("owner")
+def backup_delete(filename):
+    from app.services import backup_service
+    from app.services.audit_service import log_action
+    try:
+        backup_service.delete_backup(filename)
+        log_action("backup.delete", "system", 0, filename, user=current_user)
+        db.session.commit()
+        flash(f"Deleted backup {filename}.", "success")
+    except ValueError as e:
+        flash(str(e), "danger")
+    return redirect(url_for("owner.backup"))
+
+
+@bp.route("/backup/restore", methods=["POST"])
+@role_required("owner")
+def backup_restore():
+    from app.services import backup_service
+    from app.services.audit_service import log_action
+    if request.form.get("confirm_restore") != "1":
+        flash("Tick the confirmation box before restoring a system backup.", "warning")
+        return redirect(url_for("owner.backup"))
+
+    saved_name = (request.form.get("saved_name") or "").strip()
+    upload = request.files.get("backup_file")
+    try:
+        if saved_name:
+            path = backup_service.backup_file_path(saved_name)
+            summary = backup_service.restore_from_zip(path)
+            label = saved_name
+        elif upload and getattr(upload, "filename", ""):
+            if not upload.filename.lower().endswith(".zip"):
+                raise ValueError("Upload a .zip EduManage backup archive.")
+            summary = backup_service.restore_from_zip(upload.stream)
+            label = upload.filename
+        else:
+            raise ValueError("Select a saved backup or upload a .zip backup file.")
+        log_action("backup.restore", "system", 0,
+                   f"Restored {label} ({summary['rows']} rows, {summary['files']} files)", user=current_user)
+        db.session.commit()
+        flash(f"System restored from {label}: {summary['rows']} records across {summary['tables']} tables and {summary['files']} files.", "success")
+    except ValueError as e:
+        flash(str(e), "danger")
+    except Exception:
+        current_app.logger.exception("System restore failed")
+        flash("Restore failed cleanly — existing database was not changed.", "danger")
+    return redirect(url_for("owner.backup"))
