@@ -20,7 +20,7 @@ services:
       - key: VAPID_PRIVATE_KEY
         sync: false
       - key: VAPID_SUBJECT
-        value: mailto:office@edumanage.local
+        value: mailto:contact@edumanage.in
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL

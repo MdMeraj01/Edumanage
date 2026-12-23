@@ -290,6 +290,7 @@ def test_leaving_a_batch_and_changing_teacher_and_timetable(client, pushes):
     pushes.clear()
     slot(boss, batch, day=2, start="09:00", end="10:00")
     assert who(pushes, eps, "Timetable changed") == ["asha", "pat"] and notes("bilal", "timetable") == []
+    assert any(ep == other_ep for ep, _ in pushes)
     s = batch.slots[0]
     boss.post(f"/batches/{batch.id}/slots/{s.id}/delete")
     assert any("Lecture removed" in n.body for n in notes("asha", "timetable"))
@@ -558,3 +559,21 @@ def test_notices_homework_results_and_certificates_push_to_phones(client, pushes
     boss.post("/communication/new", data={"kind": "batch", "batch_id": batch.id, "subject": "Hi", "body": "Hello {student}"})
     assert who(pushes, eps, "Hi") == ["asha", "pat"]
     assert pushes[0][1]["body"] == "Hello Asha"
+
+
+def test_immediate_parallel_push_when_sync_flag_false(client, app, pushes):
+    """When PUSH_SYNC=False (production mode), bursts <= 30 deliver immediately in parallel to all subscribed phones."""
+    main, teacher, s1, s2, clients, eps = mk_world(client)
+    boss = admin(client)
+    app.config["PUSH_SYNC"] = False
+    try:
+        boss.post(
+            "/notices/new",
+            data={"title": "Urgent Update", "body": "All classes at 8 AM", "audience": "all",
+                  "branch_id": "", "batch_id": "", "expires_on": ""},
+            content_type="multipart/form-data",
+        )
+        # All 5 subscribed recipients (asha, pat, bilal, pam, tina) receive push immediately without waiting on async queue
+        assert who(pushes, eps, "Urgent Update") == ["asha", "bilal", "pam", "pat", "tina"]
+    finally:
+        app.config["PUSH_SYNC"] = True

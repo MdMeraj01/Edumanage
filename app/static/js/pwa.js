@@ -108,22 +108,32 @@
     return currentSubscription().then(function (s) { return s ? "on" : "granted-off"; });
   }
 
-  function syncToServer(sub) {
+  function syncToServer(sub, force) {
     if (!userId || !sub) { return Promise.resolve(); }
     var mark = userId + "|" + sub.endpoint;
-    try { if (sessionStorage.getItem("edu.pushSynced") === mark) { return Promise.resolve(); } } catch (e) {}
+    if (!force) {
+      try {
+        var raw = sessionStorage.getItem("edu.pushSynced");
+        if (raw) {
+          var parts = raw.split("@");
+          if (parts[0] === mark && parts[1] && (Date.now() - Number(parts[1])) < 5 * 60 * 1000) {
+            return Promise.resolve();
+          }
+        }
+      } catch (e) {}
+    }
     return api("/push/subscribe", "POST", sub.toJSON()).then(function (res) {
-      if (res && res.ok) { try { sessionStorage.setItem("edu.pushSynced", mark); } catch (e) {} }
+      if (res && res.ok) { try { sessionStorage.setItem("edu.pushSynced", mark + "@" + Date.now()); } catch (e) {} }
     });
   }
 
-  function subscribe() {
+  function subscribe(force) {
     return navigator.serviceWorker.ready.then(function (reg) {
       registration = reg;
       return reg.pushManager.getSubscription().then(function (existing) {
         return existing || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(serverPush.key) });
       });
-    }).then(function (sub) { return syncToServer(sub).then(function () { return sub; }); });
+    }).then(function (sub) { return syncToServer(sub, force).then(function () { return sub; }); });
   }
 
   // Ask the person (must come from a tap), then subscribe this device. Returns "on" or the reason it did not work.
@@ -226,7 +236,15 @@
     } else if (id === "pushLater") { store("edu.pushLater", String(Date.now())); }
     else if (id === "iosOk") { store("edu.iosTip", String(Date.now())); }
     else if (t.hasAttribute("data-push-disable")) { e.preventDefault(); disable().then(refreshUI); }
-    else if (t.hasAttribute("data-push-test")) { e.preventDefault(); api("/push/test", "POST", {}); toast({ title: "Test sent", body: "It should appear in a moment." }); }
+    else if (t.hasAttribute("data-push-test")) {
+      e.preventDefault();
+      t.disabled = true;
+      subscribe(true).catch(function () { }).then(function () { return api("/push/test", "POST", {}); }).then(function (res) {
+        t.disabled = false;
+        toast({ title: "Test sent", body: (res && res.devices === 0) ? "No subscribed device found — tap Turn on notifications first." : "It should appear in a moment." });
+        refreshUI();
+      });
+    }
     else if (t.hasAttribute("data-install-app") || id === "installYes") { e.preventDefault(); install(); var bar = document.getElementById("installBar"); if (bar) { bar.hidden = true; } }
     else if (id === "installNo") { store("edu.installLater", String(Date.now())); var b2 = document.getElementById("installBar"); if (b2) { b2.hidden = true; } }
   });
@@ -279,12 +297,12 @@
 
   if (userId) {
     showCount(shownCount);
-    setInterval(poll, 15000);
+    setInterval(poll, 5000);
     document.addEventListener("visibilitychange", function () {
-      if (!document.hidden && (Date.now() - lastPollAt) >= 2000) { poll(); }
+      if (!document.hidden && (Date.now() - lastPollAt) >= 1500) { poll(); }
     });
     window.addEventListener("focus", function () {
-      if (!document.hidden && (Date.now() - lastPollAt) >= 2000) { poll(); }
+      if (!document.hidden && (Date.now() - lastPollAt) >= 1500) { poll(); }
     });
   }
 

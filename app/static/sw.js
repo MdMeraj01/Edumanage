@@ -1,5 +1,5 @@
 /* Service worker: installable app, offline page, fast static files, and push notifications with the app-icon badge. */
-const VERSION = "v4";
+const VERSION = "v5";
 const STATIC = "static-" + VERSION;
 const OFFLINE_URL = "/offline";
 
@@ -64,6 +64,7 @@ self.addEventListener("push", (event) => {
     badge: data.badge || "/pwa/icon/badge.png",
     tag: data.tag || ("notif-" + Date.now()),
     renotify: true,
+    silent: false,
     vibrate: [180, 80, 180],
     data: { url: data.url || "/notifications/", id: data.id || null },
     timestamp: Date.now(),

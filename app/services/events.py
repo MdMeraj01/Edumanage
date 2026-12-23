@@ -105,7 +105,7 @@ def teacher_changed(batch, old_teacher_id, new_teacher_id):
 def slot_changed(batch, added, text, teacher_id=None):
     verb = "New lecture" if added else "Lecture removed"
     _side(batch_student_ids(batch.id), "timetable", f"Timetable changed: {batch.name}", f"{verb}: {text}", HOME)
-    ns.notify([_teacher_user(teacher_id)], "timetable", f"{verb}: {batch.name}", text, "/teacher/dashboard")
+    ns.notify([_teacher_user(teacher_id or batch.teacher_id)], "timetable", f"{verb}: {batch.name}", text, "/teacher/dashboard")
 
 
 def lecture_cancelled(session, cancelled):

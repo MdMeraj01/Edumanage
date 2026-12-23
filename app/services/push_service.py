@@ -34,7 +34,11 @@ def _http_session():
     sess = getattr(_thread_local, "session", None)
     if sess is None:
         import requests
+        from requests.adapters import HTTPAdapter
         sess = requests.Session()
+        adapter = HTTPAdapter(pool_connections=32, pool_maxsize=32)
+        sess.mount("https://", adapter)
+        sess.mount("http://", adapter)
         _thread_local.session = sess
     return sess
 
@@ -311,7 +315,7 @@ def _deliver_one(job, vapid):
 
 def _send_jobs(app, jobs, vapid, parallel=False):
     global _delivery_pool
-    if parallel and len(jobs) > 2:
+    if parallel and len(jobs) > 1:
         with _lock:
             if _delivery_pool is None:
                 _delivery_pool = ThreadPoolExecutor(max_workers=PUSH_WORKERS, thread_name_prefix="push-io")
@@ -378,7 +382,8 @@ def _run_in_thread(app, items, batches, vapid):
 
 
 def dispatch_pending():
-    """Send the queued notifications immediately (async for bulk, sync in tests or small PythonAnywhere bursts)."""
+    """Send queued notifications immediately: parallel inline burst for <= 30 recipients so cloud containers never
+    throttle/drop background threads, and background pool for huge 30+ bulk announcements."""
     items = db.session.info.pop("pending_push", None) or []
     batches = db.session.info.pop("pending_push_batches", None) or []
     if not items and not batches:
@@ -391,11 +396,9 @@ def dispatch_pending():
         if not vapid:
             return 0
         total = len(items) + sum(len(b["user_ids"]) for b in batches)
-        # On PythonAnywhere WSGI workers, background threads can pause between requests; send small bursts inline in parallel.
-        pa_small = bool(os.getenv("PYTHONANYWHERE_DOMAIN")) and total <= 25
         if app.config.get("PUSH_SYNC"):
             return _prepare_and_send(app, items, batches, vapid, sync=True)
-        if pa_small:
+        if total <= 30:
             return _prepare_and_send(app, items, batches, vapid, sync=False)
         _run_in_thread(app, items, batches, vapid)
         return total
