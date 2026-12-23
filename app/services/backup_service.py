@@ -12,8 +12,9 @@ import json
 import os
 import re
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+import uuid
 import sqlalchemy as sa
 from flask import current_app
 from extensions import db
@@ -53,7 +54,13 @@ def _serialize_val(val):
         return val.isoformat()
     if isinstance(val, date):
         return val.isoformat()
+    if isinstance(val, time):
+        return val.isoformat()
+    if isinstance(val, timedelta):
+        return val.total_seconds()
     if isinstance(val, Decimal):
+        return str(val)
+    if isinstance(val, uuid.UUID):
         return str(val)
     if isinstance(val, (bytes, bytearray, memoryview)):
         return base64.b64encode(bytes(val)).decode("ascii")
@@ -68,6 +75,10 @@ def _deserialize_val(col, raw):
         return datetime.fromisoformat(raw) if isinstance(raw, str) else raw
     if isinstance(ctype, sa.Date):
         return date.fromisoformat(raw[:10]) if isinstance(raw, str) else raw
+    if isinstance(ctype, sa.Time):
+        return time.fromisoformat(raw) if isinstance(raw, str) else raw
+    if isinstance(ctype, sa.Interval):
+        return timedelta(seconds=float(raw))
     if isinstance(ctype, sa.Numeric):
         return Decimal(str(raw))
     if isinstance(ctype, sa.LargeBinary):
@@ -126,7 +137,7 @@ def _build_snapshot_payload(include_uploads=True):
         table_counts[table.name] = len(rows_out)
         total_rows += len(rows_out)
 
-    db_bytes = json.dumps({"version": BACKUP_VERSION, "tables": tables_data}, separators=(",", ":")).encode("utf-8")
+    db_bytes = json.dumps({"version": BACKUP_VERSION, "tables": tables_data}, separators=(",", ":"), default=str).encode("utf-8")
     db_sha = hashlib.sha256(db_bytes).hexdigest()
     uploads = _iter_upload_files() if include_uploads else []
     manifest = {

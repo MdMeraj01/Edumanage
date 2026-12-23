@@ -2,15 +2,15 @@ import io
 import json
 import os
 import zipfile
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 from PIL import Image
 from werkzeug.datastructures import FileStorage
 from extensions import db
-from app.models import Student, FeeDue, Institute
+from app.models import Student, FeeDue, Institute, TimetableSlot
 from app.utils import file_upload
 from conftest import make_user, login, flashes
-from test_batches import mk_student, main_branch, admin
+from test_batches import mk_batch, mk_teacher, mk_student, main_branch, admin
 
 
 def _owner_client(client):
@@ -43,6 +43,10 @@ def test_backup_download_save_delete_and_full_restore(client, app):
         paid=Decimal("0.00"),
         status="pending",
     )
+    t = mk_teacher(main)
+    batch = mk_batch(main, t, name="Backup Batch")
+    slot = TimetableSlot(batch_id=batch.id, weekday=0, start_time=time(9, 30), end_time=time(10, 45))
+    db.session.add(slot)
     db.session.add(due)
     inst = Institute.query.first()
     inst.name = "EduManage Backup School"
@@ -128,6 +132,8 @@ def test_backup_download_save_delete_and_full_restore(client, app):
     assert Student.query.filter_by(full_name="Should Disappear").count() == 0
     restored_due = FeeDue.query.filter_by(period_key="bkp-1").one()
     assert restored_due.amount == Decimal("2500.50")
+    restored_slot = TimetableSlot.query.filter_by(batch_id=batch.id).one()
+    assert restored_slot.start_time == time(9, 30) and restored_slot.end_time == time(10, 45)
 
     # Delete saved backup cleanly
     r_del = boss.post(f"/owner/backup/delete/{saved_name}")
